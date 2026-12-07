@@ -886,22 +886,49 @@
   // ---------- Pedido ----------
 
   function guardarPedido() {
-    try { localStorage.setItem(claveGuardado, JSON.stringify({ t: Date.now(), pedido: pedido })); } catch (e) { /* modo privado */ }
+    // Se guarda también el nombre: si después algo se saca del pedido, se le puede decir al cliente qué fue.
+    var lineas = pedido.map(function (l) {
+      return { id: l.id, variante: l.variante, cantidad: l.cantidad, nombre: items[l.id] ? items[l.id].nombre : l.nombre };
+    });
+    try { localStorage.setItem(claveGuardado, JSON.stringify({ t: Date.now(), pedido: lineas })); } catch (e) { /* modo privado */ }
   }
 
+  // Trae el pedido guardado. Lo que ya no se puede pedir (terminó la oferta, se agotó o se borró) se saca
+  // y se le avisa al cliente, para que no vea cambiar el total sin saber por qué.
   function leerPedido() {
-    try {
-      var g = JSON.parse(localStorage.getItem(claveGuardado));
-      if (!g || Date.now() - g.t > HORAS_PEDIDO * 3600000) return [];
-      return (g.pedido || []).filter(function (l) {
-        var it = items[l.id];
-        if (!sePuedePedir(it) || !(l.cantidad > 0)) return false;
-        if (it.variantes.length) return it.variantes.some(function (v) { return v.nombre === l.variante; });
-        return !l.variante;
-      });
-    } catch (e) {
-      return [];
+    var g = null;
+    try { g = JSON.parse(localStorage.getItem(claveGuardado)); } catch (e) { /* modo privado o dato roto */ }
+    if (!g || !g.pedido || Date.now() - g.t > HORAS_PEDIDO * 3600000) return [];
+    var quitados = [];
+    var lista = [];
+    g.pedido.forEach(function (l) {
+      if (!l || !(l.cantidad > 0)) return;
+      var it = items[l.id];
+      var sigue = sePuedePedir(it) && (it.variantes.length
+        ? it.variantes.some(function (v) { return v.nombre === l.variante; })
+        : !l.variante);
+      if (sigue) lista.push({ id: l.id, variante: l.variante || "", cantidad: l.cantidad });
+      else quitados.push({ nombre: l.nombre || (it && it.nombre) || "", oferta: String(l.id).indexOf("oferta/") === 0 });
+    });
+    if (quitados.length) {
+      pedido = lista;
+      guardarPedido();
+      avisarQuitados(quitados);
     }
+    return lista;
+  }
+
+  function avisarQuitados(quitados) {
+    var nombres = quitados.map(function (q) { return q.nombre; }).filter(Boolean);
+    var texto;
+    if (quitados.length === 1 && nombres.length === 1) {
+      texto = quitados[0].oferta
+        ? "Terminó la oferta “" + nombres[0] + "”: la sacamos de tu pedido."
+        : "“" + nombres[0] + "” ya no está disponible: lo sacamos de tu pedido.";
+    } else {
+      texto = "Sacamos de tu pedido lo que ya no está disponible" + (nombres.length ? ": " + nombres.join(", ") : "") + ".";
+    }
+    avisar(texto, 6000);
   }
 
   function precioLinea(l) {
@@ -1264,11 +1291,11 @@
   }
 
   var temporizadorAviso = null;
-  function avisar(texto) {
+  function avisar(texto, duracion) {
     avisoFlotante.textContent = texto;
-    avisoFlotante.className = "aviso-flotante visible";
+    avisoFlotante.className = "aviso-flotante visible" + (duracion ? " largo" : "");
     clearTimeout(temporizadorAviso);
-    temporizadorAviso = setTimeout(ocultarAviso, 1800);
+    temporizadorAviso = setTimeout(ocultarAviso, duracion || 1800);
   }
 
   function ocultarAviso() {
