@@ -204,6 +204,10 @@
             {
               "nombre": "Completa",
               "precio": 13200
+            },
+            {
+              "nombre": "Simple",
+              "precio": 12500
             }
           ],
           "foto": "fotos/milanesa-con-papas-fritas.webp",
