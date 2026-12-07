@@ -43,6 +43,15 @@ Dirección: **https://sarkismorales.github.io/appcarta/editar** (no hace falta l
   salsas…). Eso aparece solo ahí, no en la carta, y en el orden que lo pongas. Si la lista está vacía, la carta sugiere sola.
 - **Pedir por WhatsApp** (Datos del local → Pedidos): el pedido te llega escrito a tu WhatsApp, con nombre, total
   y aclaraciones. Si hacés envíos, también pide la dirección. Viene apagado: lo prendés cuando quieras.
+- **Para comer acá o para retirar**: antes de mandar el pedido por WhatsApp, el cliente tiene que elegirlo (y la dirección,
+  si hacés envíos). Te llega escrito en el mensaje y sale en la pantalla para el mozo.
+- **Horario con días y horas** (Datos del local → "Cargar días y horas"): la carta muestra "Abierto · cierra a las 23 h" o
+  "Cerrado · abre mañana a las 7 h", y cerrado no deja mandar pedidos por WhatsApp. Se pueden cargar varios horarios
+  (mañana y tarde) y horarios que pasan la medianoche. Usa la hora argentina aunque el celular del cliente esté en otra zona.
+- **Sin TACC**: botón en cada producto (al tocar Editar). Sale un sello verde y aparece al buscar "sin tacc" o "celíaco".
+- Si un cliente tenía en su pedido una oferta que terminó o algo que se agotó, la carta lo saca y le avisa qué fue.
+- **↶ Versiones** (arriba en el editor; en el celular es la flecha): muestra las versiones guardadas, qué cambiaría si volvés
+  a una y la carga en el editor. Recién queda en la carta cuando tocás Guardar (o Guardar y publicar).
 - **Portada, logo y medios de pago**: en Datos del local.
 - **Al compartir el link** por WhatsApp o Instagram aparece una tarjeta con foto, nombre y descripción. Se arma sola al guardar.
 - **Buscador** (lupa) y botón **Compartir** en la carta.

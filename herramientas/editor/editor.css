@@ -754,3 +754,30 @@ span.encuadre.achicada > img.relleno { display: block; }
 .horario-config > .btn { justify-self: start; }
 .turno { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: #FFF; border: 1px solid var(--linea); }
 .turno > .link, .horario-config > .link { justify-self: start; }
+
+/* Versiones anteriores */
+.versiones { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; max-height: 55vh; overflow: auto; }
+.version {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: var(--tarjeta);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.version:hover, .version:focus-visible { border-color: var(--marron); }
+.version span { color: var(--suave); font-size: 14px; }
+.cambios-version { margin: 8px 0 12px; padding-left: 20px; display: grid; gap: 4px; }
+.botones-version { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+/* En el celular, el botón de versiones queda solo con la flecha para que entren los demás. */
+@media (max-width: 700px) {
+  #versiones .solo-grande { display: none; }
+  #versiones { flex: 0 0 auto; min-width: 48px; padding-left: 12px; padding-right: 12px; font-size: 20px; }
+}

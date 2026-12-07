@@ -163,6 +163,38 @@ async function api(req, res, ruta, url) {
     return responderJson(res, 200, { sinPublicar });
   }
 
+  // Versiones anteriores de la carta, para "Volver a una versión" del editor. Solo lee: no cambia nada.
+  // Salen de la historia de GitHub que hay en esta carpeta y de la copia de antes del último guardado.
+  if (ruta === "/api/versiones" && req.method === "GET") {
+    const versiones = [];
+    const anterior = path.join(RAIZ, "menu.anterior.json");
+    const st = await fs.stat(anterior).catch(() => null);
+    if (st) versiones.push({ id: "anterior", fecha: st.mtime.toISOString(), texto: "Antes del último Guardar en esta notebook" });
+    const r = spawnSync("git", ["log", "-n", "40", "--format=%H%x09%aI%x09%s", "--", "menu.json"], { cwd: RAIZ, encoding: "utf8", windowsHide: true });
+    if (!r.error && r.status === 0) {
+      for (const linea of r.stdout.split("\n").filter(Boolean)) {
+        const [id, fecha, ...mensaje] = linea.split("\t");
+        versiones.push({ id, fecha, texto: mensaje.join(" ") });
+      }
+    }
+    return responderJson(res, 200, { versiones });
+  }
+
+  if (ruta === "/api/version" && req.method === "GET") {
+    const id = url.searchParams.get("id") || "";
+    let texto = null;
+    if (id === "anterior") {
+      texto = await fs.readFile(path.join(RAIZ, "menu.anterior.json"), "utf8").catch(() => null);
+    } else if (/^[0-9a-f]{40}$/.test(id)) {
+      const r = spawnSync("git", ["show", `${id}:menu.json`], { cwd: RAIZ, encoding: "utf8", windowsHide: true, maxBuffer: 20 * 1024 * 1024 });
+      if (!r.error && r.status === 0) texto = r.stdout;
+    }
+    if (!texto) return responderJson(res, 404, { error: "No encontré esa versión de la carta." });
+    res.writeHead(200, { "Content-Type": TIPOS[".json"], "Cache-Control": "no-store" });
+    res.end(texto);
+    return;
+  }
+
   // Al abrir el editor: trae lo que se publicó desde el celular (si hay internet y no se mezcla nada).
   if (ruta === "/api/traer" && req.method === "POST") {
     return responderJson(res, 200, await traerCambios());

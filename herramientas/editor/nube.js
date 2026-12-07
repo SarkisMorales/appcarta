@@ -137,6 +137,18 @@ const Nube = (() => {
     return textoDeBase64((await gh(`${ruta}/git/blobs/${menu.sha}`)).content);
   }
 
+  // Versiones anteriores de menu.json publicadas en GitHub (para "Volver a una versión"). Solo lee.
+  async function versiones() {
+    if (!rama) rama = (await gh(ruta)).default_branch;
+    const lista = await gh(`${ruta}/commits?path=menu.json&sha=${encodeURIComponent(rama)}&per_page=40`);
+    return lista.map((c) => ({ id: c.sha, fecha: (c.commit.author || c.commit.committer || {}).date, texto: c.commit.message.split("\n")[0] }));
+  }
+
+  async function version(id) {
+    if (!/^[0-9a-f]{40}$/.test(id)) throw error("Esa versión no existe.");
+    return textoDeBase64((await gh(`${ruta}/contents/menu.json?ref=${id}`)).content);
+  }
+
   // ---------- Fotos: se achican en el celular, igual que en la notebook ----------
 
   // "Café con Leche" -> "cafe-con-leche" (igual que herramientas/optimizar.mjs)
@@ -267,5 +279,7 @@ const Nube = (() => {
     prepararFoto,
     urlFoto,
     guardar,
+    versiones,
+    version,
   };
 })();

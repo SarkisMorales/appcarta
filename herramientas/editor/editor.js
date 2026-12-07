@@ -1398,6 +1398,131 @@ async function releerCarta() {
   } catch { /* queda lo que se ve; al volver a abrir el editor se lee de nuevo */ }
 }
 
+// ---------- Versiones anteriores: volver a como estaba ----------
+// Cada guardado queda en GitHub. Acá se elige una versión, se ve qué cambiaría y se carga en el editor:
+// recién al tocar Guardar (o Guardar y publicar) queda en la carta. Así nada cambia sin querer.
+
+function fechaVersion(iso) {
+  const t = new Date(iso);
+  if (isNaN(t)) return "";
+  const dos = (n) => String(n).padStart(2, "0");
+  const hoy = new Date();
+  const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+  const mismoDia = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const dia = mismoDia(t, hoy) ? "Hoy" : mismoDia(t, ayer) ? "Ayer"
+    : `${["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][t.getDay()]} ${t.getDate()}/${t.getMonth() + 1}${t.getFullYear() !== hoy.getFullYear() ? "/" + t.getFullYear() : ""}`;
+  return `${dia} ${dos(t.getHours())}:${dos(t.getMinutes())}`;
+}
+
+function origenVersion(v) {
+  if (v.id === "anterior") return "💻 Antes del último Guardar (sin publicar)";
+  if (/celular/i.test(v.texto)) return "📱 Guardado desde el celular";
+  if (/^Carta actualizada/.test(v.texto)) return "💻 Publicado desde la notebook";
+  return "🛠 " + v.texto;
+}
+
+function precioTexto(p) {
+  if (Array.isArray(p.variantes) && p.variantes.length) {
+    return p.variantes.map((v) => `${v.nombre || "?"} $\u00a0${pesos(v.precio)}`).join(" / ");
+  }
+  return p.precio == null ? "sin precio" : `$\u00a0${pesos(p.precio)}`;
+}
+
+// Qué cambia en la carta si se vuelve de "actual" a "vieja" (en palabras, para el dueño).
+function resumenCambios(actual, vieja) {
+  const lista = [];
+  const clave = (t) => String(t || "").trim().toLowerCase();
+  const productos = (d) => {
+    const m = new Map();
+    for (const c of d.categorias || []) for (const p of c.productos || []) if (p && p.nombre) m.set(clave(p.nombre), p);
+    return m;
+  };
+  const ahora = productos(actual);
+  const antes = productos(vieja);
+  for (const [k, p] of antes) {
+    const hoy = ahora.get(k);
+    if (!hoy) { lista.push(`Vuelve a la carta: ${p.nombre} (${precioTexto(p)})`); continue; }
+    if (precioTexto(hoy) !== precioTexto(p)) lista.push(`${p.nombre}: ${precioTexto(hoy)} → ${precioTexto(p)}`);
+    if ((hoy.disponible === false) !== (p.disponible === false)) lista.push(p.disponible === false ? `${p.nombre} queda agotado` : `${p.nombre} vuelve a estar en venta`);
+    else if (JSON.stringify(hoy) !== JSON.stringify(p) && precioTexto(hoy) === precioTexto(p)) lista.push(`${p.nombre}: cambian descripción, foto u otros datos`);
+  }
+  for (const [k, p] of ahora) if (!antes.has(k)) lista.push(`Se saca de la carta: ${p.nombre}`);
+  const ofertas = (d) => new Map((d.ofertas || []).filter((o) => o && o.titulo).map((o) => [clave(o.titulo), o]));
+  const ofAhora = ofertas(actual);
+  const ofAntes = ofertas(vieja);
+  for (const [k, o] of ofAntes) {
+    if (!ofAhora.has(k)) lista.push(`Vuelve la oferta: ${o.titulo}`);
+    else if (JSON.stringify(ofAhora.get(k)) !== JSON.stringify(o)) lista.push(`Oferta ${o.titulo}: cambian precio, días u otros datos`);
+  }
+  for (const [k, o] of ofAhora) if (!ofAntes.has(k)) lista.push(`Se saca la oferta: ${o.titulo}`);
+  const sinFecha = (n) => JSON.stringify(n || {});
+  if (sinFecha(actual.negocio) !== sinFecha(vieja.negocio)) lista.push("Cambian datos del local (horario, WhatsApp, portada, letra…)");
+  if (JSON.stringify(actual.sugerencias || []) !== JSON.stringify(vieja.sugerencias || [])) lista.push("Cambia “¿Le sumás algo?”");
+  const cats = (d) => (d.categorias || []).map((c) => `${c.nombre}|${c.disponible === false}`).join(",");
+  if (cats(actual) !== cats(vieja)) lista.push("Cambian las categorías (nombres, orden u ocultas)");
+  return lista;
+}
+
+async function abrirVersiones() {
+  mostrarDialogo("Volver a una versión anterior", el("p", {}, "Buscando las versiones guardadas…"));
+  let versiones;
+  try {
+    versiones = EN_INTERNET ? await Nube.versiones() : (await pedir("/api/versiones")).versiones;
+  } catch (e) {
+    if (e.codigo === 401) return pedirLlaveDeNuevo(e.message);
+    return mostrarDialogo("Volver a una versión anterior", el("p", {}, e.message || "No pude traer las versiones. Probá de nuevo."));
+  }
+  if (!versiones.length) {
+    return mostrarDialogo("Volver a una versión anterior", el("p", {}, "Todavía no hay versiones guardadas para volver."));
+  }
+  mostrarDialogo("Volver a una versión anterior",
+    el("p", { class: "ayuda" }, "Elegí cómo estaba la carta. Primero te muestro qué cambiaría; no se toca nada hasta que confirmes y guardes."),
+    el("ul", { class: "versiones" }, versiones.map((v) => el("li", {},
+      el("button", { type: "button", class: "version", onclick: () => verVersion(v) },
+        el("strong", {}, fechaVersion(v.fecha)),
+        el("span", {}, origenVersion(v)))))));
+}
+
+async function verVersion(v) {
+  mostrarDialogo(`Versión de ${fechaVersion(v.fecha).toLowerCase()}`, el("p", {}, "Trayendo esa versión…"));
+  let vieja;
+  try {
+    const texto = EN_INTERNET ? await Nube.version(v.id) : JSON.stringify(await pedir("/api/version?id=" + encodeURIComponent(v.id)));
+    vieja = JSON.parse(texto);
+    if (!vieja || !Array.isArray(vieja.categorias)) throw new Error("Esa versión está incompleta.");
+  } catch (e) {
+    return mostrarDialogo("No pude abrir esa versión", el("p", {}, e.message || "Probá de nuevo."),
+      el("button", { type: "button", class: "btn", onclick: abrirVersiones }, "‹ Ver otras versiones"));
+  }
+  const actual = preparar();
+  const cambios = resumenCambios(actual, vieja);
+  const MAX = 12;
+  const volverOtras = el("button", { type: "button", class: "btn", onclick: abrirVersiones }, "‹ Ver otras versiones");
+  if (!cambios.length) {
+    return mostrarDialogo(`Versión de ${fechaVersion(v.fecha).toLowerCase()}`,
+      el("p", {}, "✓ Es igual a lo que tenés ahora en el editor: no hay nada para volver."), volverOtras);
+  }
+  mostrarDialogo(`Versión de ${fechaVersion(v.fecha).toLowerCase()}`,
+    el("p", {}, el("b", {}, "Si volvés a esta versión, cambia esto:")),
+    el("ul", { class: "cambios-version" },
+      cambios.slice(0, MAX).map((t) => el("li", {}, t)),
+      cambios.length > MAX ? el("li", {}, `…y ${cambios.length - MAX} cambios más.`) : null),
+    sinGuardar ? el("p", { class: "ayuda alerta" }, "⚠ Tenés cambios sin guardar en el editor: se reemplazan por esta versión.") : null,
+    el("div", { class: "botones-version" },
+      el("button", {
+        type: "button", class: "btn principal",
+        onclick: () => {
+          cargarDatos(vieja);
+          abiertos.clear();
+          marcar();
+          dibujar();
+          $("#dialogo").close();
+          avisar(`Listo: cargaste la versión de ${fechaVersion(v.fecha).toLowerCase()}. Revisala y tocá “${$("#guardar").textContent}” para que quede en la carta.`);
+        },
+      }, "↶ Volver a esta versión"),
+      volverOtras));
+}
+
 // ---------- Desde el celular: la llave de GitHub ----------
 
 // Formulario para pegar la llave. Es de tipo contraseña: el iPhone ofrece guardarla en sus contraseñas.
@@ -1566,6 +1691,7 @@ async function iniciar() {
 
   $("#guardar").addEventListener("click", guardar);
   $("#publicar").addEventListener("click", publicarCarta);
+  $("#versiones").addEventListener("click", abrirVersiones);
   $("#buscar").addEventListener("input", dibujar);
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
