@@ -574,6 +574,106 @@ function bloqueTipografia(n) {
         el("span", { class: "letra-nota" }, t.nota)))));
 }
 
+// ---------- Horario del local: Abierto / Cerrado (misma cuenta que hace la carta) ----------
+
+const DIAS_NOMBRE = { lun: "lunes", mar: "martes", mie: "miércoles", jue: "jueves", vie: "viernes", sab: "sábado", dom: "domingo" };
+
+// Hora argentina (UTC-3), como la carta.
+function ahoraArgentina() {
+  const t = new Date();
+  return new Date(t.getTime() + (t.getTimezoneOffset() - 180) * 60000);
+}
+
+function turnosValidos(n) {
+  return (n.horarios || []).filter((h) => minutos(h.desde) != null && minutos(h.hasta) != null && minutos(h.desde) !== minutos(h.hasta));
+}
+
+function aLas(hhmm, esCierre) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || "");
+  if (!m) return "";
+  const h = Number(m[1]);
+  if (esCierre && h === 0 && m[2] === "00") return "a la medianoche";
+  const texto = h + (m[2] === "00" ? "" : ":" + m[2]);
+  return (h === 1 ? "a la " : "a las ") + texto + " h";
+}
+
+// [texto, color] de lo que la carta dice ahora.
+function estadoLocal(n, t = ahoraArgentina()) {
+  const lista = turnosValidos(n);
+  if (!lista.length) return null;
+  const diasDe = (h) => (h.dias && h.dias.length ? h.dias : SEMANA.map(([d]) => d));
+  const m = t.getHours() * 60 + t.getMinutes();
+  const hoy = DIAS[t.getDay()];
+  const ayer = DIAS[(t.getDay() + 6) % 7];
+  for (const h of lista) {
+    const desde = minutos(h.desde);
+    const hasta = minutos(h.hasta);
+    const nocturno = hasta < desde || hasta === 0;
+    const deHoy = diasDe(h).includes(hoy) && m >= desde && (nocturno || m < hasta);
+    const deAnoche = nocturno && hasta > 0 && m < hasta && diasDe(h).includes(ayer);
+    if (deHoy || deAnoche) return [`Abierto · cierra ${aLas(h.hasta, true)}`, "verde"];
+  }
+  for (let d = 0; d <= 7; d++) {
+    const dia = DIAS[(t.getDay() + d) % 7];
+    const desdes = lista.filter((h) => diasDe(h).includes(dia) && !(d === 0 && minutos(h.desde) <= m)).map((h) => h.desde).sort();
+    if (desdes.length) {
+      const cuando = d === 0 ? "hoy" : d === 1 ? "mañana" : `el ${DIAS_NOMBRE[dia]}`;
+      return [`Cerrado · abre ${cuando} ${aLas(desdes[0])}`, "naranja"];
+    }
+  }
+  return ["Cerrado", "naranja"];
+}
+
+function bloqueHorario(n) {
+  const lista = Array.isArray(n.horarios) ? n.horarios : [];
+  const estado = el("small", { class: "estado-oferta" });
+  const refrescar = () => {
+    const e = estadoLocal(n);
+    estado.textContent = e ? `Ahora la carta dice: ${e[0]}` : "";
+    estado.className = "estado-oferta " + (e ? e[1] : "");
+  };
+  refrescar();
+
+  if (!lista.length) {
+    return el("div", { class: "horario-config" },
+      campoTexto("Horario", n, "horario", { guardarVacio: true, placeholder: "Ej.: Lunes a sábado de 8 a 21 h" }),
+      el("button", {
+        type: "button", class: "btn chico",
+        onclick: () => {
+          n.horarios = [{ dias: ["lun", "mar", "mie", "jue", "vie", "sab"], desde: "08:00", hasta: "21:00" }];
+          marcar();
+          dibujar();
+        },
+      }, "🕒 Cargar días y horas"),
+      el("small", { class: "ayuda" }, "Con días y horas, la carta muestra “Abierto” o “Cerrado” y no deja mandar pedidos por WhatsApp cuando está cerrado."));
+  }
+
+  const incompleto = lista.some((h) => minutos(h.desde) == null || minutos(h.hasta) == null);
+  return el("div", { class: "horario-config" },
+    el("strong", {}, "Horario de atención"),
+    el("p", { class: "ayuda" }, "La carta muestra “Abierto” o “Cerrado” y, cerrado, no deja mandar pedidos por WhatsApp. Si cortás al mediodía, agregá otro horario para la tarde. Si cerrás después de las 12 de la noche, poné la hora igual (ej.: de 20:00 a 02:00)."),
+    lista.map((h, i) => el("div", { class: "turno" },
+      bloqueDias(h, refrescar),
+      el("div", { class: "dos" },
+        campoHorario("Abre a las", h, "desde", "time", refrescar),
+        campoHorario("Cierra a las", h, "hasta", "time", refrescar)),
+      el("button", {
+        type: "button", class: "link",
+        onclick: () => {
+          lista.splice(i, 1);
+          if (!lista.length) delete n.horarios;
+          marcar();
+          dibujar();
+        },
+      }, lista.length > 1 ? "✕ Quitar este horario" : "✕ Quitar días y horas (volver al horario escrito)"))),
+    el("button", {
+      type: "button", class: "link",
+      onclick: () => { lista.push({ dias: ["lun", "mar", "mie", "jue", "vie", "sab"], desde: "17:00", hasta: "21:00" }); marcar(); dibujar(); },
+    }, "+ Agregar otro horario (ej.: a la tarde)"),
+    incompleto ? el("p", { class: "ayuda alerta" }, "⚠ Completá la hora de abrir y de cerrar.") : null,
+    estado);
+}
+
 // ---------- Bloques ----------
 
 function bloqueNegocio() {
@@ -614,10 +714,10 @@ function bloqueNegocio() {
           campoTexto("Nombre del local", n, "nombre", { guardarVacio: true }),
           campoTexto("Debajo del nombre", n, "subtitulo", { guardarVacio: true, placeholder: "Ej.: Cafetería · Minimarket" }),
           campoTexto("Dirección", n, "direccion", { guardarVacio: true, ayuda: "Toca y abre Google Maps. Poné calle, número y ciudad." }),
-          campoTexto("Horario", n, "horario", { guardarVacio: true, placeholder: "Ej.: Lunes a sábado de 8 a 21 h" }),
           campoWa,
           campoTexto("Instagram", n, "instagram", { guardarVacio: true, placeholder: "Ej.: tucafe", ayuda: "Solo el usuario, sin @. Vacío = no aparece." }),
           campoTexto("Medios de pago", n, "pagos", { placeholder: "Ej.: Efectivo · Débito · Mercado Pago", ayuda: "Opcional. Aparece arriba y al pie de la carta." })),
+        bloqueHorario(n),
         pedidos),
       el("div", { class: "fotos-local" },
         bloqueFoto(n, "portada", () => "portada", "Sin portada", "Foto de portada (arriba de todo)", FORMAS.portada),

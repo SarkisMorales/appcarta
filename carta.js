@@ -8,6 +8,7 @@
   var ORDEN_DIAS = ["lun", "mar", "mie", "jue", "vie", "sab", "dom"];
   var DIAS_CORTOS = { lun: "Lun", mar: "Mar", mie: "Mié", jue: "Jue", vie: "Vie", sab: "Sáb", dom: "Dom" };
   var DIAS_PLURAL = { lun: "lunes", mar: "martes", mie: "miércoles", jue: "jueves", vie: "viernes", sab: "sábados", dom: "domingos" };
+  var DIAS_NOMBRE = { lun: "lunes", mar: "martes", mie: "miércoles", jue: "jueves", vie: "viernes", sab: "sábado", dom: "domingo" };
   var HORAS_PEDIDO = 12; // el pedido armado se borra solo después de este tiempo
 
   function $(id) { return document.getElementById(id); }
@@ -167,10 +168,12 @@
   // ---------- Hora (las ofertas se prenden y apagan solas) ----------
 
   // Para ver cómo queda la carta en otro momento: carta/?ahora=2026-11-02T09:30
+  // Siempre en hora argentina (UTC-3, sin horario de verano), aunque el celular esté en otra zona.
   function ahora() {
     var m = /[?&]ahora=(\d{4})-(\d{2})-(\d{2})(?:T(\d{1,2}):(\d{2}))?/.exec(location.search);
     if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 12), +(m[5] || 0));
-    return new Date();
+    var t = new Date();
+    return new Date(t.getTime() + (t.getTimezoneOffset() - 180) * 60000);
   }
 
   function fechaISO(d) {
@@ -199,6 +202,101 @@
       return DIAS_CORTOS[lista[0]] + " a " + DIAS_CORTOS[lista[lista.length - 1]];
     }
     return lista.map(function (d) { return DIAS_CORTOS[d]; }).join(", ");
+  }
+
+  // ---------- Horario del local (Abierto / Cerrado) ----------
+  // negocio.horarios = [{ dias: ["lun", …] (sin días = todos), desde: "07:00", hasta: "23:00" }]
+  // Se carga en el editor. Si cierra después de medianoche (ej.: de 20 a 2 h), la madrugada es "la noche de ayer".
+
+  function turnos() {
+    return (negocio.horarios || []).filter(function (h) {
+      return h && minutos(h.desde) !== null && minutos(h.hasta) !== null && minutos(h.desde) !== minutos(h.hasta);
+    });
+  }
+
+  function diasDe(h) {
+    return h.dias && h.dias.length ? h.dias : ORDEN_DIAS;
+  }
+
+  // "07:00" -> "7" ; "07:30" -> "7:30" ; "00:00" (como cierre) -> "24"
+  function horaCorta(hhmm, esCierre) {
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ""));
+    if (!m) return "";
+    var h = Number(m[1]);
+    if (esCierre && h === 0 && m[2] === "00") return "24";
+    return h + (m[2] === "00" ? "" : ":" + m[2]);
+  }
+
+  function aLas(hhmm, esCierre) {
+    var h = horaCorta(hhmm, esCierre);
+    if (h === "24") return "a la medianoche";
+    return (/^1(:|$)/.test(h) ? "a la " : "a las ") + h + " h";
+  }
+
+  // Abierto o cerrado en el momento t. null = no se cargaron días y horas.
+  function estadoLocal(t) {
+    var lista = turnos();
+    if (!lista.length) return null;
+    var m = t.getHours() * 60 + t.getMinutes();
+    var hoy = DIAS[t.getDay()];
+    var ayer = DIAS[(t.getDay() + 6) % 7];
+    for (var i = 0; i < lista.length; i++) {
+      var h = lista[i];
+      var desde = minutos(h.desde);
+      var hasta = minutos(h.hasta);
+      var nocturno = hasta < desde || hasta === 0;
+      var deHoy = diasDe(h).indexOf(hoy) !== -1 && m >= desde && (nocturno || m < hasta);
+      var deAnoche = nocturno && hasta > 0 && m < hasta && diasDe(h).indexOf(ayer) !== -1;
+      if (deHoy || deAnoche) return { abierto: true, texto: "Cierra " + aLas(h.hasta, true) };
+    }
+    // Cerrado: ¿cuándo abre?
+    var mejor = null;
+    for (var d = 0; d <= 7 && !mejor; d++) {
+      var dia = DIAS[(t.getDay() + d) % 7];
+      lista.forEach(function (h) {
+        var desde = minutos(h.desde);
+        if (diasDe(h).indexOf(dia) === -1 || (d === 0 && desde <= m)) return;
+        if (!mejor || desde < mejor.desde) mejor = { desde: desde, h: h, d: d, dia: dia };
+      });
+    }
+    if (!mejor) return { abierto: false, texto: "" };
+    var cuando = mejor.d === 0 ? "hoy" : mejor.d === 1 ? "mañana" : "el " + DIAS_NOMBRE[mejor.dia];
+    return { abierto: false, texto: "Abre " + cuando + " " + aLas(mejor.h.desde) };
+  }
+
+  function localCerrado() {
+    var e = estadoLocal(ahora());
+    return !!e && !e.abierto;
+  }
+
+  // "Lun a Sáb" ; "Todos los días" ; "Lun, Mié y Vie" ; "Domingo"
+  function diasHorario(dias) {
+    var lista = ORDEN_DIAS.filter(function (d) { return dias.indexOf(d) !== -1; });
+    if (lista.length === 7) return "Todos los días";
+    if (lista.length === 1) return DIAS_NOMBRE[lista[0]].charAt(0).toUpperCase() + DIAS_NOMBRE[lista[0]].slice(1);
+    var pos = lista.map(function (d) { return ORDEN_DIAS.indexOf(d); });
+    if (lista.length > 2 && pos[pos.length - 1] - pos[0] === pos.length - 1) {
+      return DIAS_CORTOS[lista[0]] + " a " + DIAS_CORTOS[lista[lista.length - 1]];
+    }
+    var cortos = lista.map(function (d) { return DIAS_CORTOS[d]; });
+    return cortos.slice(0, -1).join(", ") + " y " + cortos[cortos.length - 1];
+  }
+
+  // El horario escrito a partir de los días y horas: "Lun a Sáb de 7 a 23 h · Dom de 9 a 13 h"
+  function textoHorario() {
+    var lista = turnos();
+    if (!lista.length) return negocio.horario || "";
+    var grupos = [];
+    var porDias = {};
+    lista.forEach(function (h) {
+      var clave = ORDEN_DIAS.filter(function (d) { return diasDe(h).indexOf(d) !== -1; }).join(",");
+      if (!porDias[clave]) {
+        porDias[clave] = { dias: diasDe(h), rangos: [] };
+        grupos.push(porDias[clave]);
+      }
+      porDias[clave].rangos.push("de " + horaCorta(h.desde) + " a " + horaCorta(h.hasta, true) + " h");
+    });
+    return grupos.map(function (g) { return diasHorario(g.dias) + " " + g.rangos.join(" y "); }).join(" · ");
   }
 
   // ¿Se muestra esta oferta ahora? null = no; si no, { vigente, texto }.
@@ -488,7 +586,8 @@
   }
 
   function calcularFirmaOfertas(t) {
-    return (datos.ofertas || []).map(function (o) {
+    var local = estadoLocal(t);
+    return (local ? (local.abierto ? "A" : "C") + local.texto : "") + "#" + (datos.ofertas || []).map(function (o) {
       var e = estadoOferta(o, t);
       return e ? (e.vigente ? "1" : "0") + e.texto : "-";
     }).join("|");
@@ -562,7 +661,13 @@
     $("portada-acciones").innerHTML = acciones.join("");
 
     var info = [];
-    if (negocio.horario) info.push('<li><span class="dato">' + ICONO.reloj + "<span>" + esc(negocio.horario) + "</span></span></li>");
+    var local = estadoLocal(ahora());
+    if (local) {
+      info.push('<li><span class="dato">' + ICONO.reloj + '<span><b class="estado-local ' + (local.abierto ? "abierto" : "cerrado") + '">' +
+        (local.abierto ? "Abierto" : "Cerrado") + "</b>" + (local.texto ? " · " + esc(local.texto) : "") + "</span></span></li>");
+    } else if (negocio.horario) {
+      info.push('<li><span class="dato">' + ICONO.reloj + "<span>" + esc(negocio.horario) + "</span></span></li>");
+    }
     if (negocio.direccion) {
       info.push('<li><a class="dato" href="' + esc(enlaceMapa()) + '" target="_blank" rel="noopener">' + ICONO.ubicacion + "<span>" + esc(negocio.direccion) + "</span></a></li>");
     }
@@ -692,7 +797,7 @@
       '<div class="pie-tarjeta">' +
         '<p class="pie-nombre">' + esc(negocio.nombre || "") + "</p>" +
         (negocio.direccion ? "<p>" + esc(negocio.direccion) + "</p>" : "") +
-        (negocio.horario ? "<p>" + esc(negocio.horario) + "</p>" : "") +
+        (textoHorario() ? "<p>" + esc(textoHorario()) + "</p>" : "") +
         (negocio.pagos ? "<p>Medios de pago: " + esc(negocio.pagos) + "</p>" : "") +
         '<div class="pie-botones' + (botones.length % 2 ? " impar" : "") + '">' + botones.join("") + "</div>" +
       "</div>" +
@@ -1045,6 +1150,8 @@
 
   function pedidoHTML() {
     var whatsapp = puedeWhatsApp();
+    var local = whatsapp ? estadoLocal(ahora()) : null;
+    var cerrado = !!local && !local.abierto;
     var total = pesos(totalPedido());
     var idsEnPedido = pedido.map(function (l) { return l.id; });
     return '<button class="hoja-cerrar" type="button" data-cerrar="1" aria-label="Cerrar">' + ICONO.cerrar + "</button>" +
@@ -1071,11 +1178,15 @@
         sugerenciasHTML(sugerenciasPedido(idsEnPedido), "¿Le sumás algo?") +
         (whatsapp ? formularioHTML() : "") +
         '<p class="hoja-nota">' + (whatsapp
-          ? "Se abre WhatsApp con tu pedido ya escrito: solo tenés que enviarlo."
+          ? (cerrado ? "Podés dejar tu pedido armado y mandarlo cuando abramos." : "Se abre WhatsApp con tu pedido ya escrito: solo tenés que enviarlo.")
           : "Cuando estés listo, mostrale tu pedido al mozo o en la caja.") + "</p>" +
       "</div>" +
       '<div class="hoja-pie hoja-pie-columna">' +
-        (whatsapp
+        (whatsapp && cerrado
+          ? '<div class="aviso-cerrado" role="status"><strong>Ahora estamos cerrados</strong>' +
+              (local.texto ? "<span>" + esc(local.texto) + "</span>" : "") + "</div>" +
+            '<button class="boton-texto" type="button" data-mostrar-mozo="1">Mostrar el pedido en pantalla grande</button>'
+          : whatsapp
           ? '<a class="boton-principal boton-whatsapp" id="enviar-whatsapp" href="' + esc(enlaceWhatsApp(mensajeWhatsApp())) + '" target="_blank" rel="noopener">' +
               ICONO.whatsapp + "<span>Pedir por WhatsApp</span><span>" + total + "</span></a>" +
             '<button class="boton-texto" type="button" data-mostrar-mozo="1">Mostrar el pedido en pantalla grande</button>'
@@ -1169,6 +1280,11 @@
 
     // Antes de abrir WhatsApp: que diga si es para comer acá, para retirar o con envío.
     if (t.closest("#enviar-whatsapp")) {
+      if (localCerrado()) { // cerró mientras armaba el pedido
+        e.preventDefault();
+        refrescarPedido();
+        return;
+      }
       var falta = faltaEnFormulario();
       if (falta) {
         e.preventDefault();

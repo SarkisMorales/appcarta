@@ -963,3 +963,22 @@ span.encuadre > .relleno { display: none; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Abierto / Cerrado (horario cargado en el editor) */
+.estado-local { font-weight: 800; }
+.estado-local.abierto { color: #7CE0A3; }
+.estado-local.cerrado { color: #FFB4A3; }
+.aviso-cerrado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #F3ECE4;
+  color: var(--marron);
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+}
+.aviso-cerrado strong { font-family: var(--letra-titulos); font-size: 19px; }
