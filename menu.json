@@ -13,9 +13,17 @@
       "x": 49.7,
       "y": 11.8,
       "proporcion": 1.5009
-    }
+    },
+    "pedidos_whatsapp": true,
+    "portada_ajuste": {
+      "zoom": 1.87,
+      "x": 45.2,
+      "y": 100,
+      "proporcion": 1.7766
+    },
+    "tipografia": "baloo"
   },
-  "actualizado": "2026-11-02",
+  "actualizado": "2026-12-07",
   "ofertas": [
     {
       "titulo": "Lomo 15 CM - Completo",
