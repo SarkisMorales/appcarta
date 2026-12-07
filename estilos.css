@@ -872,6 +872,9 @@ span.encuadre > .relleno { display: none; }
   font-size: 14.5px;
 }
 .modo[aria-checked="true"] { border-color: var(--marron); background: var(--fondo); color: var(--marron); }
+.falta { margin: 6px 0 0; color: var(--rojo); font-weight: 800; font-size: 14px; }
+.con-falta .modo, .con-falta input { border-color: var(--rojo); }
+.mozo-modo { font-family: var(--letra-titulos); font-weight: 700; font-size: 26px; margin: 10px 0 0; }
 
 /* Pantalla grande para mostrar al mozo */
 .hoja-mozo { max-width: none; max-height: none; height: 100%; border-radius: 0; }

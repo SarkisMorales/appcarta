@@ -590,7 +590,7 @@ function bloqueNegocio() {
   const tieneWa = numeroWhatsApp(n.whatsapp).length >= 12;
   const pedidos = el("div", { class: "pedidos-config" },
     el("strong", {}, "Pedidos"),
-    el("p", { class: "ayuda" }, "Los clientes siempre pueden armar su pedido en la carta y mostrárselo al mozo. Si activás WhatsApp, además les aparece el botón “Pedir por WhatsApp” y el pedido te llega escrito, con el total."),
+    el("p", { class: "ayuda" }, "Los clientes siempre pueden armar su pedido en la carta y mostrárselo al mozo. Si activás WhatsApp, además les aparece el botón “Pedir por WhatsApp” y el pedido te llega escrito, con el total y si es para comer en el local o para retirar (el cliente tiene que elegirlo)."),
     interruptor(!!n.pedidos_whatsapp, "Recibir pedidos por WhatsApp", (on) => {
       if (on) n.pedidos_whatsapp = true;
       else delete n.pedidos_whatsapp;
@@ -599,7 +599,7 @@ function bloqueNegocio() {
     }),
     !tieneWa && n.pedidos_whatsapp ? el("p", { class: "ayuda alerta" }, "⚠ Para que funcione, completá el número de WhatsApp de arriba.") : null,
     n.pedidos_whatsapp
-      ? interruptor(!!n.envio, "Hacemos envíos a domicilio (pide la dirección)", (on) => {
+      ? interruptor(!!n.envio, "Hacemos envíos a domicilio (suma la opción “Envío” y pide la dirección)", (on) => {
           if (on) n.envio = true;
           else delete n.envio;
           marcar();

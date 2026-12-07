@@ -30,7 +30,8 @@
   var extras = []; // lo que se carga en el editor para "¿Le sumás algo?" (solo aparece ahí)
   var items = {}; // todo lo que se puede abrir o pedir, por id
   var pedido = []; // [{ id, variante, cantidad }]
-  var formulario = { nombre: "", modo: "retiro", direccion: "", aclaraciones: "" };
+  var formulario = { nombre: "", modo: "", direccion: "", aclaraciones: "" }; // modo: "local" | "retiro" | "envio" (lo elige el cliente)
+  var MODOS = { local: "Para comer acá", retiro: "Para retirar", envio: "Envío a domicilio" };
   var seleccion = { id: null, variante: 0, cantidad: 1 };
   var claveGuardado = "carta-pedido";
   var hojaAbierta = null; // "detalle" | "pedido" | "mozo"
@@ -1008,29 +1009,36 @@
       "*Total: " + pesos(totalPedido()) + "*"
     ];
     var extra = [];
+    if (formulario.modo === "local") extra.push("*Para comer en el local*");
+    else if (formulario.modo === "retiro") extra.push("*Para retirar en el local*");
+    else if (formulario.modo === "envio") extra.push("*Envío a domicilio*" + (formulario.direccion.trim() ? ": " + formulario.direccion.trim() : ""));
     if (formulario.nombre.trim()) extra.push("Nombre: " + formulario.nombre.trim());
-    if (negocio.envio) {
-      extra.push(formulario.modo === "envio"
-        ? "Envío a domicilio" + (formulario.direccion.trim() ? ": " + formulario.direccion.trim() : "")
-        : "Retiro en el local");
-    }
     if (formulario.aclaraciones.trim()) extra.push("Aclaraciones: " + formulario.aclaraciones.trim());
     if (extra.length) partes.push("", extra.join("\n"));
     return partes.join("\n");
   }
 
+  // Lo que falta completar para mandar el pedido por WhatsApp ("" = está todo).
+  function faltaEnFormulario() {
+    if (!formulario.modo || (formulario.modo === "envio" && !negocio.envio)) return "modo";
+    if (formulario.modo === "envio" && !formulario.direccion.trim()) return "direccion";
+    return "";
+  }
+
   function formularioHTML() {
-    function modo(valor, texto) {
-      return '<button class="modo" type="button" role="radio" data-modo="' + valor + '" aria-checked="' + (formulario.modo === valor) + '">' + texto + "</button>";
+    function modo(valor) {
+      return '<button class="modo" type="button" role="radio" data-modo="' + valor + '" aria-checked="' + (formulario.modo === valor) + '">' + MODOS[valor] + "</button>";
     }
     return '<div class="formulario">' +
-      '<label class="campo"><span>Tu nombre</span><input data-campo="nombre" type="text" autocomplete="given-name" maxlength="60" value="' + esc(formulario.nombre) + '" placeholder="Para saber de quién es el pedido"></label>' +
-      (negocio.envio
-        ? '<div class="modos" role="radiogroup" aria-label="¿Cómo lo querés?">' + modo("retiro", "Retiro en el local") + modo("envio", "Envío a domicilio") + "</div>" +
-          (formulario.modo === "envio"
-            ? '<label class="campo"><span>Dirección de entrega</span><input data-campo="direccion" type="text" autocomplete="street-address" maxlength="120" value="' + esc(formulario.direccion) + '" placeholder="Calle, número y barrio"></label>'
-            : "")
+      '<div class="campo" id="campo-modo"><span id="titulo-modo">¿Para comer acá o para retirar?</span>' +
+        '<div class="modos" role="radiogroup" aria-labelledby="titulo-modo">' + modo("local") + modo("retiro") + (negocio.envio ? modo("envio") : "") + "</div>" +
+        '<p class="falta" id="falta-modo" hidden>Elegí una opción para poder mandar el pedido.</p>' +
+      "</div>" +
+      (formulario.modo === "envio" && negocio.envio
+        ? '<label class="campo" id="campo-direccion"><span>Dirección de entrega</span><input data-campo="direccion" type="text" autocomplete="street-address" maxlength="120" value="' + esc(formulario.direccion) + '" placeholder="Calle, número y barrio">' +
+          '<p class="falta" id="falta-direccion" hidden>Escribí la dirección para que te lo llevemos.</p></label>'
         : "") +
+      '<label class="campo"><span>Tu nombre</span><input data-campo="nombre" type="text" autocomplete="given-name" maxlength="60" value="' + esc(formulario.nombre) + '" placeholder="Para saber de quién es el pedido"></label>' +
       '<label class="campo"><span>Aclaraciones <small>(opcional)</small></span><textarea data-campo="aclaraciones" rows="2" maxlength="300" placeholder="Ej.: sin azúcar, con leche descremada">' + esc(formulario.aclaraciones) + "</textarea></label>" +
     "</div>";
   }
@@ -1076,6 +1084,18 @@
       "</div>";
   }
 
+  function mostrarFalta(que) {
+    var aviso = $("falta-" + que);
+    var campo = $("campo-" + que);
+    if (!aviso || !campo) return;
+    aviso.hidden = false;
+    campo.className = "campo con-falta";
+    campo.scrollIntoView({ block: "center", behavior: "smooth" });
+    var control = campo.querySelector(que === "modo" ? ".modo" : "input");
+    if (control && control.focus) control.focus({ preventScroll: true });
+    try { if (navigator.vibrate) navigator.vibrate([20, 60, 20]); } catch (er) { /* sin vibración */ }
+  }
+
   function abrirPedido() {
     if (pedido.length) abrirHoja("pedido", pedidoHTML());
   }
@@ -1097,6 +1117,7 @@
         "<ul>" + pedido.map(function (l) {
           return "<li><b>" + l.cantidad + " ×</b> " + esc(items[l.id].nombre) + (l.variante ? " <small>(" + esc(l.variante) + ")</small>" : "") + "</li>";
         }).join("") + "</ul>" +
+        (formulario.modo && MODOS[formulario.modo] ? '<p class="mozo-modo">' + esc(MODOS[formulario.modo]) + "</p>" : "") +
         (formulario.aclaraciones.trim() ? '<p class="mozo-nota">' + esc(formulario.aclaraciones.trim()) + "</p>" : "") +
         '<p class="mozo-total">Total ' + pesos(totalPedido()) + "</p>" +
         '<p class="mozo-ayuda">Mostrale esta pantalla al mozo o en la caja.</p>' +
@@ -1145,6 +1166,16 @@
     if (!t.closest) return;
 
     if ((el = t.closest("[data-cerrar]"))) { cerrarHoja(); return; }
+
+    // Antes de abrir WhatsApp: que diga si es para comer acá, para retirar o con envío.
+    if (t.closest("#enviar-whatsapp")) {
+      var falta = faltaEnFormulario();
+      if (falta) {
+        e.preventDefault();
+        mostrarFalta(falta);
+      }
+      return;
+    }
 
     if ((el = t.closest("[data-agregar]"))) {
       var id = el.getAttribute("data-agregar");
@@ -1222,6 +1253,7 @@
     var campo = e.target.getAttribute && e.target.getAttribute("data-campo");
     if (campo) {
       formulario[campo] = e.target.value;
+      if (campo === "direccion" && e.target.value.trim() && $("falta-direccion")) $("falta-direccion").hidden = true;
       var enlace = $("enviar-whatsapp");
       if (enlace) enlace.href = enlaceWhatsApp(mensajeWhatsApp());
     }
