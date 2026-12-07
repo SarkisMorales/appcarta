@@ -3,7 +3,7 @@
 // Desde internet (el iPhone) guarda directo en GitHub con una llave guardada en ese celular: ver nube.js.
 "use strict";
 
-const ETIQUETAS = ["Nuevo", "Promo", "Más pedido", "Liviano", "Sin TACC", "Vegano"];
+const ETIQUETAS = ["Nuevo", "Promo", "Más pedido", "Liviano", "Vegano"]; // Sin TACC tiene su propio botón
 const ETIQUETAS_OFERTAS = ["Combo", "2x1", "3x2", "Promo", "Happy hour", "Solo hoy"];
 const EMOJIS = ["☕", "🥐", "🥤", "🧃", "🍰", "🧁", "🍪", "🍫", "🍦", "🥪", "🍕", "🍔", "🌭", "🥗", "🍝", "🥟", "🌮", "🍳", "🍺", "🍷", "🛒", "🍽️"];
 const DIAS = ["dom", "lun", "mar", "mie", "jue", "vie", "sab"];
@@ -974,6 +974,7 @@ function tarjetaProducto(c, ci, p, pi) {
   const bajada = el("small", {}, agotado ? "Agotado: no aparece en la carta" : p.descripcion || "");
   const marcas = el("span", { class: "marcas" },
     p.destacado ? el("span", { class: "marca destacado", title: "Se ve en grande en la carta" }, "⭐ Recomendado") : null,
+    p.sin_tacc ? el("span", { class: "marca sin-tacc", title: "Sale con el sello verde “Sin TACC”" }, "Sin TACC") : null,
     descuento(p.precio, p.precio_anterior) > 0 ? el("span", { class: "marca oferta", title: "Aparece también en Ofertas" }, `🔥 -${descuento(p.precio, p.precio_anterior)}%`) : null);
   // Con un solo tamaño se edita el precio ahí mismo; con varios, se abre para verlos todos.
   const variantes = Array.isArray(p.variantes) ? p.variantes : [];
@@ -1003,6 +1004,7 @@ function tarjetaProducto(c, ci, p, pi) {
     const pct = descuento(p.precio, p.precio_anterior);
     marcas.replaceChildren(...[
       p.destacado ? el("span", { class: "marca destacado" }, "⭐ Recomendado") : null,
+      p.sin_tacc ? el("span", { class: "marca sin-tacc" }, "Sin TACC") : null,
       pct > 0 ? el("span", { class: "marca oferta" }, `🔥 -${pct}%`) : null,
     ].filter(Boolean));
   }
@@ -1036,7 +1038,15 @@ function tarjetaProducto(c, ci, p, pi) {
               },
             }),
             " ⭐ Recomendado: mostrarlo en grande, primero en su categoría"),
-          el("small", { class: "ayuda" }, "Usalo para lo que más te conviene vender (lo que deja más ganancia o lo más rico). Mejor 1 por categoría.")),
+          el("small", { class: "ayuda" }, "Usalo para lo que más te conviene vender (lo que deja más ganancia o lo más rico). Mejor 1 por categoría."),
+          el("div", { class: "sin-tacc-config" },
+            interruptor(!!p.sin_tacc, "Sin TACC (apto celíacos)", (on) => {
+              if (on) p.sin_tacc = true;
+              else delete p.sin_tacc;
+              marcar();
+              dibujarMarcas();
+            }, "Sale con un sello verde “Sin TACC” y aparece al buscar “sin tacc” o “celíaco”"),
+            el("small", { class: "ayuda" }, "Prendelo solo si se prepara sin contaminación con harina de trigo, avena, cebada o centeno."))),
         bloqueFoto(p, "foto", () => p.nombre, c.emoji || "🍽️", "Foto", () => FORMAS.producto(p))),
       el("div", { class: "acciones-producto" },
         el("label", { class: "mover-a" }, "Mover a ",
@@ -1195,7 +1205,7 @@ function dibujar() {
 
 // ---------- Guardar y publicar ----------
 
-const ORDEN = ["nombre", "descripcion", "precio", "variantes", "precio_anterior", "foto", "foto_ajuste", "etiqueta", "destacado", "disponible"];
+const ORDEN = ["nombre", "descripcion", "precio", "variantes", "precio_anterior", "foto", "foto_ajuste", "etiqueta", "sin_tacc", "destacado", "disponible"];
 const ORDEN_SUGERENCIA = ["nombre", "descripcion", "precio", "foto", "foto_ajuste", "disponible"];
 const ORDEN_OFERTA = ["titulo", "descripcion", "precio", "precio_anterior", "foto", "foto_ajuste", "etiqueta", "dias", "desde", "hasta", "inicio", "fin", "activa"];
 

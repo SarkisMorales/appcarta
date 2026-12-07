@@ -982,3 +982,17 @@ span.encuadre > .relleno { display: none; }
   font-weight: 700;
 }
 .aviso-cerrado strong { font-family: var(--letra-titulos); font-size: 19px; }
+
+/* Sin TACC (se prende por producto en el editor) */
+.sin-tacc {
+  align-self: flex-start;
+  margin: 2px 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #E3F3E4;
+  color: #1E5E25;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.sin-tacc-grande { display: inline-block; margin: -4px 0 10px; font-size: 14px; }

@@ -135,7 +135,7 @@
 
   // Todo el texto por el que se puede encontrar algo con el buscador.
   function textoBusqueda(it, nombreCategoria) {
-    return normalizar([it.nombre, it.descripcion, it.etiqueta, nombreCategoria]
+    return normalizar([it.nombre, it.descripcion, it.etiqueta, nombreCategoria, it.sinTacc ? "sin tacc celiaco celiaca gluten" : ""]
       .concat(it.variantes.map(function (v) { return v.nombre; }))
       .join(" "));
   }
@@ -145,6 +145,10 @@
     return normalizar(texto).replace(/[^a-z0-9ñ]+/g, " ").split(" ").filter(Boolean).map(function (p) {
       return p.length > 3 && p.charAt(p.length - 1) === "s" ? p.slice(0, -1) : p;
     });
+  }
+
+  function esSinTacc(texto) {
+    return /^sin\s*t\.?a\.?c\.?c\.?$/i.test(String(texto || "").trim());
   }
 
   function slug(texto) {
@@ -504,7 +508,8 @@
           }).map(function (v) {
             return { nombre: v.nombre, precio: Number(v.precio) };
           }),
-          etiqueta: p.etiqueta || "",
+          etiqueta: esSinTacc(p.etiqueta) ? "" : p.etiqueta || "", // "Sin TACC" escrito como etiqueta: sale como el sello verde
+          sinTacc: !!p.sin_tacc || esSinTacc(p.etiqueta),
           destacado: !!p.destacado,
           categoria: cid,
           vigente: true,
@@ -729,6 +734,7 @@
         "</span>" +
         '<span class="prod-texto">' +
           '<span class="prod-nombre">' + esc(p.nombre) + "</span>" +
+          (p.sinTacc ? '<span class="sin-tacc">Sin TACC</span>' : "") +
           (p.descripcion ? '<span class="prod-desc">' + esc(p.descripcion) + "</span>" : "") +
           precioBloque(p, "prod-precio") +
         "</span>" +
@@ -1067,6 +1073,7 @@
       '<div class="hoja-cuerpo">' +
         (it.validez ? '<p class="hoja-validez' + (it.vigente ? "" : " mas-tarde") + '">' + ICONO.reloj + esc(it.validez) + "</p>" : "") +
         '<h2 id="hoja-titulo">' + esc(it.nombre) + "</h2>" +
+        (it.sinTacc ? '<p class="sin-tacc sin-tacc-grande">Sin TACC · apto celíacos</p>' : "") +
         (it.descripcion ? '<p class="hoja-desc">' + esc(it.descripcion) + "</p>" : "") +
         (it.variantes.length
           ? '<fieldset class="opciones"><legend>Elegí una opción</legend>' +

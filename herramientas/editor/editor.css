@@ -561,6 +561,8 @@ input:focus, textarea:focus, select:focus { outline: 3px solid var(--marron); ou
 .marcas:empty { display: none; }
 .marca { padding: 2px 10px; border-radius: 999px; font-size: 14px; font-weight: 800; }
 .marca.destacado { background: #FFF3C4; color: #7A5A00; }
+.marca.sin-tacc { background: var(--verde-fondo); color: #1E5E25; }
+.sin-tacc-config { display: grid; gap: 4px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--verde-fondo); }
 .marca.oferta { background: #FFE6DD; color: var(--rojo); }
 
 .check.destacar { margin-top: 8px; }
