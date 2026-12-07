@@ -638,3 +638,82 @@ span.encuadre.achicada > img.relleno { display: block; }
 .otras-fila { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-top: 8px; }
 .otras-fila .forma { margin: 0; flex: none; }
 .acciones-dialogo { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+/* ---------- Desde el celular: llave de GitHub y pie ---------- */
+
+.entrar { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.entrar h2 { margin: 0; color: var(--marron); font-size: 24px; }
+.entrar p { margin: 0; }
+.entrar .pasos { margin: 0; }
+.entrar code { font-size: 15px; padding: 1px 6px; border-radius: 6px; background: var(--fondo-2); }
+.form-llave { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: var(--fondo); }
+.form-llave .campo { margin: 0; }
+.form-llave .ayuda { margin: 0; }
+.form-llave .ayuda:empty { display: none; }
+#dialogo-cuerpo > .btn, #dialogo-cuerpo > .form-llave { margin-top: 12px; }
+#dialogo-cuerpo > .btn { width: 100%; }
+.pie { margin: 4px 0 0; text-align: center; color: var(--suave); font-size: 15px; }
+
+/* ---------- Celular (iPhone) ---------- */
+
+@media (max-width: 640px) {
+  :root { --alto-barra: 110px; --radio: 16px; }
+  body { font-size: 16px; }
+  .barra { min-height: 0; padding: 8px 12px; gap: 8px; }
+  .titulo { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .titulo strong { font-size: 18px; }
+  .estado { align-self: center; padding: 2px 10px; font-size: 13px; }
+  .buscar { flex: 1 1 100%; max-width: none; min-height: 44px; padding: 8px 16px; }
+  /* Guardar queda abajo, a mano del pulgar */
+  .acciones {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--tarjeta);
+    border-top: 1px solid var(--linea);
+    box-shadow: 0 -2px 12px rgba(80, 35, 20, .1);
+  }
+  .acciones .btn { flex: 1 1 auto; min-width: 0; padding: 10px 12px; }
+  .acciones #guardar { flex: 2 1 auto; }
+  .aviso { bottom: calc(84px + env(safe-area-inset-bottom)); font-size: 16px; }
+  .pagina { gap: 12px; padding: 12px 10px calc(110px + env(safe-area-inset-bottom)); }
+  /* Las categorías, en una tira que se desliza de costado */
+  .indice { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 8px; }
+  .indice-rotulo { display: none; }
+  .indice-item { flex: none; min-height: 44px; padding: 6px 12px; border: 2px solid var(--linea); border-radius: 999px; white-space: nowrap; }
+  .indice-emoji { width: auto; font-size: 18px; }
+  .indice-texto { overflow-wrap: normal; }
+  .contenido { gap: 14px; }
+  .bloque { padding: 16px 14px; }
+  .producto.abierto { margin: 0 -14px; padding: 0 14px; }
+  /* Producto: foto, nombre y precio arriba; En venta y Editar abajo */
+  .fila { grid-template-columns: 56px minmax(0, 1fr) 124px; gap: 8px 10px; padding: 12px 0; }
+  .mini { width: 56px; height: 56px; grid-row: 1; border-radius: 12px; font-size: 26px; }
+  .fila .interruptor { grid-column: 1 / 3; grid-row: 2; }
+  .fila .editar { grid-column: 3; grid-row: 2; min-width: 0; padding: 8px 10px; }
+  .nombre strong { font-size: 17px; }
+  .nombre small { font-size: 14px; -webkit-line-clamp: 1; }
+  .con-signo { gap: 4px; }
+  .con-signo b { font-size: 16px; }
+  .con-signo input { padding: 8px 10px; font-size: 18px; }
+  .tamanos b { font-size: 15px; }
+  .tamanos small { font-size: 13px; }
+  .cat-cabecera { gap: 8px; }
+  .cat-cabecera .emoji { width: 64px; min-height: 48px; font-size: 24px; }
+  .cat-cabecera .cat-nombre { flex: 1 1 160px; min-width: 0; min-height: 48px; font-size: 21px; }
+  .titulo-bloque { font-size: 21px; }
+  .variante { grid-template-columns: minmax(0, 1fr) 124px 44px; }
+  .detalle { padding-bottom: 16px; }
+  .acciones-producto .borrar { margin-left: 0; }
+  .dialogo { width: 94vw; padding: 18px; }
+  /* Acomodar foto: "Listo" siempre a la vista, aunque la ventana sea más alta que la pantalla */
+  .dialogo-encuadre .acciones-dialogo { position: sticky; bottom: -18px; margin: 12px -18px -18px; padding: 12px 18px; background: var(--tarjeta); border-top: 1px solid var(--linea); }
+  .dialogo-encuadre .acciones-dialogo .btn { flex: 1; }
+  .guia h2 { font-size: 19px; }
+  .pasos { padding-left: 22px; font-size: 16px; }
+}

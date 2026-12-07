@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { RAIZ, revisarMenu, urlPublica } from "./revisar-menu.mjs";
-import { publicar } from "./publicar.mjs";
+import { publicar, traerCambios } from "./publicar.mjs";
 import { actualizarMetas } from "./metas.mjs";
 
 const PUERTO = Number(process.env.PUERTO) || 8080;
@@ -163,11 +163,17 @@ async function api(req, res, ruta, url) {
     return responderJson(res, 200, { sinPublicar });
   }
 
+  // Al abrir el editor: trae lo que se publicó desde el celular (si hay internet y no se mezcla nada).
+  if (ruta === "/api/traer" && req.method === "POST") {
+    return responderJson(res, 200, await traerCambios());
+  }
+
   if (ruta === "/api/publicar" && req.method === "POST") {
     const informe = [];
-    const ok = await publicar((linea) => informe.push(linea), false);
+    const resultado = {};
+    const ok = await publicar((linea) => informe.push(linea), false, resultado);
     console.log(informe.join("\n"));
-    return responderJson(res, 200, { ok, informe: informe.join("\n").trim() });
+    return responderJson(res, 200, { ok, informe: informe.join("\n").trim(), trajo: resultado.trajo || 0 });
   }
 
   responderJson(res, 404, { error: "No encontrado." });

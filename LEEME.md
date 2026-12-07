@@ -8,9 +8,26 @@ Carta para celular que se abre escaneando un QR. Sitio estático: no tiene servi
 2. Tocás **Ver carta** (arriba en el editor) para mirar cómo quedó.
 3. Tocás **Publicar**: en 1 o 2 minutos la ve todo el mundo.
 
-El editor solo funciona en esta notebook. La carta publicada en internet es solo de lectura: los clientes no pueden cambiar nada,
-y el celular conectado al WiFi del local tampoco puede abrir el editor.
-Antes de cada guardado queda una copia de lo anterior en `menu.anterior.json` (no se publica).
+Los clientes no pueden cambiar nada: la carta publicada es solo de lectura, y el celular conectado al WiFi del local
+tampoco puede abrir el editor de la notebook.
+Antes de cada guardado en la notebook queda una copia de lo anterior en `menu.anterior.json` (no se publica).
+
+## Editar desde el celular (iPhone)
+
+Dirección: **https://sarkismorales.github.io/appcarta/editar** (no hace falta la notebook prendida, solo internet).
+
+- La primera vez pide una **llave de GitHub**: el botón "Crear la llave en GitHub" abre el formulario ya completo;
+  solo hay que elegir el repositorio `appcarta`, tocar "Generate token", copiar la llave y pegarla. Queda guardada
+  en ese celular, solo sirve para cambiar la carta y dura un año (cuando vence, el editor pide otra).
+- Conviene agregarlo a la pantalla de inicio (Safari → Compartir → "Agregar a pantalla de inicio") y pegar la llave
+  desde ahí: queda como una app más.
+- Tiene todo lo del editor de la notebook. La diferencia: **"Guardar y publicar"** es un solo botón (lo ven los
+  clientes en 1 o 2 minutos). Las fotos se achican en el celular (JPG en el iPhone).
+- Si mientras editabas se publicó algo desde la notebook, no pisa nada: avisa y trae la carta nueva.
+- La notebook, al abrir el editor, trae sola lo que se cambió desde el celular. Si tenía cambios sin publicar,
+  **Publicar** junta las dos cosas (si se cambió lo mismo en los dos lados, queda lo de la notebook).
+- La vista previa al compartir el link por WhatsApp se actualiza la próxima vez que publiques desde la notebook.
+- Si perdés el celular: en GitHub, Settings → Developer settings → Personal access tokens, borrá la llave.
 
 ## Herramientas para vender más (todo desde el editor)
 
@@ -60,7 +77,8 @@ Ahí mismo está `COMO-RESTAURAR.txt` con los pasos para volver atrás.
 | `OPTIMIZAR-FOTOS.bat` | Pasa las fotos de `fotos-originales` a `fotos` (WebP, 800 px, ~200 KB). Con el editor no hace falta: ahí se achican solas | Doble clic |
 | `GENERAR-QR.bat` | Crea `qr/carta-qr.png` y `qr/carta-qr.svg` | Doble clic |
 | `index.html`, `estilos.css`, `carta.js` | El diseño y el funcionamiento | No hace falta |
-| `herramientas/` | Los programas que usan los .bat | No |
+| `herramientas/` | Los programas que usan los .bat (y el editor, que también se usa desde el celular) | No |
+| `editar/` | La dirección corta del editor para el celular (…/appcarta/editar) | No |
 
 Necesita Node instalado (ya lo tenés en la notebook por Crystal).
 

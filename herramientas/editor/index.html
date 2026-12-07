@@ -2,10 +2,16 @@
 <html lang="es-AR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <title>Editor de la carta</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23502314'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23FFF8F0' font-family='Arial' font-weight='bold'%3E✎%3C/text%3E%3C/svg%3E">
+  <!-- En el iPhone: "Compartir → Agregar a pantalla de inicio" lo deja como una app más -->
+  <link rel="apple-touch-icon" href="icono.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Editar carta">
+  <meta name="theme-color" content="#FFFFFF">
   <link rel="stylesheet" href="editor.css">
 </head>
 <body>
@@ -16,8 +22,8 @@
     </div>
     <input id="buscar" class="buscar" type="search" placeholder="Buscar producto…" aria-label="Buscar producto">
     <div class="acciones">
-      <a class="btn secundario" href="/" target="_blank">Ver carta</a>
-      <a class="btn secundario" href="/qr">QR</a>
+      <a id="ver-carta" class="btn secundario" href="/" target="_blank">Ver carta</a>
+      <a id="ver-qr" class="btn secundario" href="/qr">QR</a>
       <button id="guardar" class="btn" type="button" disabled>Guardar</button>
       <button id="publicar" class="btn principal" type="button">Publicar</button>
     </div>
@@ -42,6 +48,7 @@
 
   <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
 
+  <script src="nube.js" defer></script>
   <script src="editor.js" defer></script>
 </body>
 </html>

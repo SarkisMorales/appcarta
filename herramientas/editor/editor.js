@@ -1,5 +1,6 @@
 // Editor de la carta: cambia menu.json desde el navegador, sin bloc de notas.
-// Solo funciona abierto desde la notebook (acceso "Editar carta"): en internet la carta es solo de lectura.
+// En la notebook (acceso "Editar carta") guarda en la carpeta y "Publicar" la sube a GitHub.
+// Desde internet (el iPhone) guarda directo en GitHub con una llave guardada en ese celular: ver nube.js.
 "use strict";
 
 const ETIQUETAS = ["Nuevo", "Promo", "Más pedido", "Liviano", "Sin TACC", "Vegano"];
@@ -9,6 +10,14 @@ const DIAS = ["dom", "lun", "mar", "mie", "jue", "vie", "sab"];
 const SEMANA = [["lun", "Lun"], ["mar", "Mar"], ["mie", "Mié"], ["jue", "Jue"], ["vie", "Vie"], ["sab", "Sáb"], ["dom", "Dom"]];
 
 const $ = (selector) => document.querySelector(selector);
+
+// Abierto desde internet (el celular): se guarda directo en GitHub, sin la notebook.
+const EN_INTERNET = typeof Nube !== "undefined" && Nube.activo;
+
+// Dirección de una foto de la carta ("fotos/x.webp") vista desde el editor.
+function urlFoto(src) {
+  return EN_INTERNET ? Nube.urlFoto(src) : "/" + src;
+}
 
 let datos = null;
 let sinGuardar = false;
@@ -145,6 +154,12 @@ function marcar() {
 let sinPublicar = null;
 
 async function consultarPublicacion() {
+  if (EN_INTERNET) {
+    // Desde el celular, guardar ya es publicar.
+    sinPublicar = false;
+    actualizarEstado();
+    return;
+  }
   try {
     sinPublicar = (await pedir("/api/estado")).sinPublicar;
   } catch {
@@ -156,7 +171,7 @@ async function consultarPublicacion() {
 function actualizarEstado() {
   const estado = $("#estado");
   if (guardando) {
-    estado.textContent = "Guardando…";
+    estado.textContent = EN_INTERNET ? "Publicando…" : "Guardando…";
     estado.className = "estado";
   } else if (sinGuardar) {
     estado.textContent = "● Tenés cambios sin guardar";
@@ -300,10 +315,10 @@ function aplicarAjuste(caja, a) {
 // La foto como se va a ver en la carta (con su zoom y posición, si tiene).
 function imagenEncuadrada(src, ajuste) {
   const a = ajusteValido(ajuste);
-  if (!a) return el("img", { src: "/" + src, alt: "" });
+  if (!a) return el("img", { src: urlFoto(src), alt: "" });
   const caja = el("span", { class: "encuadre" },
-    el("img", { class: "relleno", src: "/" + src, alt: "" }),
-    el("img", { src: "/" + src, alt: "" }));
+    el("img", { class: "relleno", src: urlFoto(src), alt: "" }),
+    el("img", { src: urlFoto(src), alt: "" }));
   aplicarAjuste(caja, a);
   return caja;
 }
@@ -325,8 +340,8 @@ function abrirEncuadre(obj, clave, formas) {
   const cajas = [];
   const marco = (forma, grande) => {
     const caja = el("span", { class: "encuadre" },
-      el("img", { class: "relleno", src: "/" + src, alt: "" }),
-      el("img", { src: "/" + src, alt: "" }));
+      el("img", { class: "relleno", src: urlFoto(src), alt: "" }),
+      el("img", { src: urlFoto(src), alt: "" }));
     cajas.push(caja);
     return el("div", {
       class: "marco" + (grande ? " marco-principal" : "") + (forma.redondo ? " redondo" : ""),
@@ -417,7 +432,7 @@ function abrirEncuadre(obj, clave, formas) {
   const otras = lista.slice(1);
   const dialogo = el("dialog", { class: "dialogo dialogo-encuadre" },
     el("h2", {}, "Acomodar foto"),
-    el("p", { class: "ayuda" }, "Arrastrá la foto con el mouse para moverla. Con la ruedita del mouse o la barra la acercás o alejás. Si la alejás de más, el borde se rellena con la misma foto borrosa."),
+    el("p", { class: "ayuda" }, "Arrastrá la foto (con el dedo o el mouse) para moverla. Con la barra o los botones − y + la acercás o alejás. Si la alejás de más, el borde se rellena con la misma foto borrosa."),
     figura(principal, principalMarco, true),
     el("div", { class: "zoom" },
       el("button", { type: "button", class: "icono", title: "Alejar", onclick: () => zoom(a.zoom / 1.15) }, "−"),
@@ -457,7 +472,7 @@ function abrirEncuadre(obj, clave, formas) {
   principalMarco.focus();
 }
 
-// Foto de un producto o logo del local: se achica sola en la notebook y queda en la carpeta fotos.
+// Foto de un producto o logo del local: se achica sola (en la notebook o en el celular) y queda en la carpeta fotos.
 // "formas": dónde se ve en la carta (ver FORMAS), para poder acomodarla con zoom y posición.
 function bloqueFoto(obj, clave, nombreSugerido, alternativa, rotulo, formas) {
   const estado = el("small", { class: "estado-foto" }, obj[clave] ? "" : "Sin foto: se muestra el emoji.");
@@ -472,7 +487,9 @@ function bloqueFoto(obj, clave, nombreSugerido, alternativa, rotulo, formas) {
     estado.textContent = "Achicando y guardando la foto…";
     try {
       const nombre = nombreSugerido() || archivo.name.replace(/\.[^.]+$/, "");
-      const r = await pedir("/api/foto?nombre=" + encodeURIComponent(nombre), { method: "POST", body: archivo });
+      const r = EN_INTERNET
+        ? await Nube.prepararFoto(archivo, nombre)
+        : await pedir("/api/foto?nombre=" + encodeURIComponent(nombre), { method: "POST", body: archivo });
       obj[clave] = r.foto;
       delete obj[claveAjuste(clave)]; // foto nueva: arranca centrada
       marcar();
@@ -964,10 +981,14 @@ function bloqueGuia() {
         type: "button", class: "link",
         onclick: () => { try { localStorage.setItem(GUIA_OCULTA, "1"); } catch { /* sin memoria del navegador */ } dibujar(); },
       }, "Ya entendí, ocultar")),
-    el("ol", { class: "pasos" },
-      el("li", {}, el("b", {}, "Cambiá lo que quieras: "), "precios, nombres, fotos, productos agotados."),
-      el("li", {}, el("b", {}, "Tocá “Guardar” "), "(arriba a la derecha). Queda guardado en esta notebook."),
-      el("li", {}, el("b", {}, "Tocá “Publicar”. "), "En 1 o 2 minutos lo ven los clientes en el celular.")),
+    EN_INTERNET
+      ? el("ol", { class: "pasos" },
+          el("li", {}, el("b", {}, "Cambiá lo que quieras: "), "precios, nombres, fotos, productos agotados."),
+          el("li", {}, el("b", {}, "Tocá “Guardar y publicar”. "), "En 1 o 2 minutos lo ven los clientes en la carta."))
+      : el("ol", { class: "pasos" },
+          el("li", {}, el("b", {}, "Cambiá lo que quieras: "), "precios, nombres, fotos, productos agotados."),
+          el("li", {}, el("b", {}, "Tocá “Guardar” "), "(arriba a la derecha). Queda guardado en esta notebook."),
+          el("li", {}, el("b", {}, "Tocá “Publicar”. "), "En 1 o 2 minutos lo ven los clientes en el celular.")),
     el("ul", { class: "referencias" },
       el("li", {}, el("span", { class: "punto verde" }), el("b", {}, "En venta: "), "el producto se ve en la carta. Apagado = ", el("b", {}, "Agotado"), ": se esconde, pero no se borra."),
       el("li", {}, el("span", { class: "punto verde" }), el("b", {}, "Visible: "), "la categoría entera se ve en la carta. Apagado = ", el("b", {}, "Oculta"), "."),
@@ -1013,7 +1034,8 @@ function dibujar() {
         const nombres = document.querySelectorAll(".cat-nombre");
         nombres[nombres.length - 1].select();
       },
-    }, "+ Agregar categoría"));
+    }, "+ Agregar categoría"),
+    EN_INTERNET ? pieInternet() : null);
   window.scrollTo(0, y);
   const campo = document.querySelector(".enfocar");
   if (campo) campo.focus();
@@ -1117,6 +1139,12 @@ function revisar(d) {
   return { errores, sinPrecio };
 }
 
+// "07/12/2026 18:05"
+function fechaHora(t = new Date()) {
+  const dos = (n) => String(n).padStart(2, "0");
+  return `${dos(t.getDate())}/${dos(t.getMonth() + 1)}/${t.getFullYear()} ${dos(t.getHours())}:${dos(t.getMinutes())}`;
+}
+
 async function guardar() {
   if (guardando) return false;
   const limpio = preparar();
@@ -1128,6 +1156,17 @@ async function guardar() {
   guardando = true;
   actualizarEstado();
   try {
+    if (EN_INTERNET) {
+      limpio.actualizado = hoyISO(new Date());
+      await Nube.guardar(JSON.stringify(limpio, null, 2) + "\n", `Carta actualizada ${fechaHora()} (desde el celular)`);
+      datos.actualizado = limpio.actualizado;
+      sinGuardar = false;
+      sinPublicar = false;
+      avisar(sinPrecio.length
+        ? `✓ Publicado. Sin precio (en la carta dice “Consultar”): ${sinPrecio.join(", ")}.`
+        : "✓ Publicado. En 1 o 2 minutos se ve en la carta.");
+      return true;
+    }
     const r = await pedir("/api/menu", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1141,12 +1180,22 @@ async function guardar() {
       : "Guardado. Para verlo, recargá la pestaña de la carta.");
     return true;
   } catch (e) {
-    avisar(e.message, "error");
+    if (e.codigo === "conflicto") avisarConflicto();
+    else if (e.codigo === 401) pedirLlaveDeNuevo(e.message);
+    else avisar(e.message, "error");
     return false;
   } finally {
     guardando = false;
     actualizarEstado();
   }
+}
+
+// Desde el celular: alguien publicó otra carta (notebook u otro celular) mientras se editaba.
+function avisarConflicto() {
+  mostrarDialogo("La carta cambió desde otro lado",
+    el("p", {}, "Mientras editabas, se publicaron cambios desde la notebook u otro celular. Para no borrarlos, no guardé lo tuyo."),
+    el("p", {}, "Tocá “Traer la carta nueva” y volvé a hacer tu cambio (lo que no se guardó se pierde)."),
+    el("button", { type: "button", class: "btn principal", onclick: () => { sinGuardar = false; location.reload(); } }, "Traer la carta nueva"));
 }
 
 async function publicarCarta() {
@@ -1159,7 +1208,10 @@ async function publicarCarta() {
     const r = await pedir("/api/publicar", { method: "POST" });
     const detalle = el("details", {}, el("summary", {}, "Ver detalle"), el("pre", {}, r.informe));
     if (r.ok) {
-      mostrarDialogo("✓ Carta publicada", el("p", {}, "En 1 o 2 minutos la ve todo el mundo. Si en el celular sigue la versión vieja, recargá la página."), detalle);
+      if (r.trajo) await releerCarta();
+      mostrarDialogo("✓ Carta publicada",
+        r.trajo ? el("p", {}, "También se sumaron los cambios que habías hecho desde el celular: ya los ves acá.") : null,
+        el("p", {}, "En 1 o 2 minutos la ve todo el mundo. Si en el celular sigue la versión vieja, recargá la página."), detalle);
     } else if (r.informe.includes("todavía no está conectada")) {
       mostrarDialogo("Falta conectar con GitHub", el("p", {}, "Tus cambios quedaron guardados en la notebook, pero esta carpeta todavía no está conectada a GitHub, así que no se pueden subir a internet."), detalle);
     } else {
@@ -1174,12 +1226,117 @@ async function publicarCarta() {
   }
 }
 
+// En la notebook, después de juntar lo publicado desde el celular: se vuelve a leer menu.json.
+async function releerCarta() {
+  try {
+    const r = await fetch("/api/menu", { cache: "no-store" });
+    if (!r.ok) return;
+    cargarDatos(JSON.parse(await r.text()));
+    abiertos.clear();
+    dibujar();
+  } catch { /* queda lo que se ve; al volver a abrir el editor se lee de nuevo */ }
+}
+
+// ---------- Desde el celular: la llave de GitHub ----------
+
+// Formulario para pegar la llave. Es de tipo contraseña: el iPhone ofrece guardarla en sus contraseñas.
+function formularioLlave(alEntrar, mensajeError = "") {
+  const error = el("p", { class: "ayuda alerta", role: "alert" }, mensajeError);
+  const campo = el("input", {
+    type: "password", name: "password", autocomplete: "current-password", required: true,
+    autocapitalize: "off", spellcheck: false, placeholder: "github_pat_…",
+  });
+  const boton = el("button", { type: "submit", class: "btn principal" }, "Entrar");
+  return el("form", {
+    class: "form-llave",
+    onsubmit: async (e) => {
+      e.preventDefault();
+      boton.disabled = true;
+      boton.textContent = "Probando la llave…";
+      error.textContent = "";
+      try {
+        await Nube.entrar(campo.value);
+        alEntrar();
+      } catch (err) {
+        error.textContent = err.message;
+        boton.disabled = false;
+        boton.textContent = "Entrar";
+      }
+    },
+  },
+  el("input", { type: "text", name: "username", autocomplete: "username", value: "editor-carta", hidden: true, readonly: true }),
+  el("label", { class: "campo" }, el("span", {}, "Pegá acá la llave"), campo),
+  error,
+  boton);
+}
+
+function botonCrearLlave() {
+  return el("a", { class: "btn", href: Nube.crearLlave, target: "_blank", rel: "noopener" }, "🔑 Crear la llave en GitHub");
+}
+
+function pantallaLlave(mensajeError = "") {
+  document.querySelectorAll(".acciones, .buscar, #estado, #indice").forEach((e) => { e.hidden = true; });
+  $("#contenido").replaceChildren(el("section", { class: "bloque entrar" },
+    el("h2", {}, "Editar la carta desde el celular"),
+    el("p", {}, "La primera vez, este celular necesita una “llave” de GitHub para poder cambiar la carta. Se hace una sola vez y tarda 2 minutos."),
+    el("ol", { class: "pasos" },
+      el("li", {}, "Tocá ", el("b", {}, "Crear la llave en GitHub"), ". Si te lo pide, iniciá sesión en GitHub."),
+      el("li", {}, "En ", el("b", {}, "Repository access"), " elegí ", el("b", {}, "Only select repositories"), " y marcá ", el("b", {}, Nube.repo), ". El resto ya viene completo."),
+      el("li", {}, "Bajá hasta el final y tocá ", el("b", {}, "Generate token"), ". Copiá la llave que aparece (empieza con ", el("code", {}, "github_pat_"), ")."),
+      el("li", {}, "Volvé acá, pegala abajo y tocá ", el("b", {}, "Entrar"), ".")),
+    botonCrearLlave(),
+    formularioLlave(() => location.reload(), mensajeError),
+    el("p", { class: "ayuda" }, "La llave queda guardada solo en este celular y únicamente sirve para cambiar la carta. Dura un año: cuando venza, esta pantalla te pide una nueva. Si perdés el celular, borrala en GitHub (Settings → Developer settings → Personal access tokens).")));
+}
+
+// La llave se venció en medio de la edición: se pide otra sin perder los cambios.
+function pedirLlaveDeNuevo(mensaje) {
+  Nube.salir();
+  mostrarDialogo("Hace falta una llave nueva",
+    el("p", {}, mensaje + " Tus cambios siguen acá: hacé una llave nueva, pegala y se guarda solo."),
+    botonCrearLlave(),
+    formularioLlave(() => { $("#dialogo").close(); guardar(); }));
+}
+
+function pieInternet() {
+  return el("p", { class: "pie" },
+    "La llave de GitHub está guardada en este celular. ",
+    el("button", {
+      type: "button", class: "link",
+      onclick: () => {
+        if (sinGuardar && !confirm("Tenés cambios sin guardar y se van a perder. ¿Seguir?")) return;
+        if (!confirm("¿Olvidar la llave en este celular? Para volver a editar desde acá vas a tener que pegarla de nuevo (o hacer una nueva).")) return;
+        Nube.salir();
+        sinGuardar = false;
+        location.reload();
+      },
+    }, "Olvidar la llave en este celular"));
+}
+
 // ---------- Arranque ----------
 
-function fallo(titulo, texto) {
-  $("#contenido").replaceChildren(el("div", { class: "bloque fallo" }, el("h2", {}, titulo), el("p", {}, texto)));
+function fallo(titulo, texto, ...extra) {
+  $("#contenido").replaceChildren(el("div", { class: "bloque fallo" }, el("h2", {}, titulo), el("p", {}, texto), ...extra));
   // En internet (o con la notebook apagada) no queda ningún botón de editar a la vista.
   document.querySelectorAll(".acciones, .buscar, #estado, #indice").forEach((e) => { e.hidden = true; });
+}
+
+function cargarDatos(nuevos) {
+  datos = nuevos;
+  datos.negocio ||= {};
+  datos.categorias ||= [];
+  datos.ofertas ||= [];
+  datos.sugerencias ||= [];
+}
+
+// En la notebook, antes de abrir: trae lo que se haya publicado desde el celular (si hay internet).
+async function traerDelCelular() {
+  $(".cargando").textContent = "Buscando cambios hechos desde el celular…";
+  try {
+    return await pedir("/api/traer", { method: "POST" });
+  } catch {
+    return null;
+  }
 }
 
 async function iniciar() {
@@ -1187,28 +1344,60 @@ async function iniciar() {
   for (const t of ETIQUETAS_OFERTAS) $("#etiquetas-ofertas").append(el("option", { value: t }));
   for (const t of EMOJIS) $("#emojis").append(el("option", { value: t }));
 
+  if (EN_INTERNET) {
+    document.body.classList.add("en-internet");
+    $("#publicar").hidden = true;
+    $("#ver-qr").hidden = true;
+    $("#ver-carta").href = Nube.urlCarta;
+    $("#guardar").textContent = "Guardar y publicar";
+    // Otra página no puede mostrar el editor adentro suyo para hacerte tocar botones.
+    if (window.top !== window.self) return fallo("El editor no está disponible acá", "Abrilo directamente en el navegador.");
+    if (!Nube.disponible) {
+      return fallo("El editor no está disponible acá", "Desde internet, el editor solo funciona en la dirección de la carta en GitHub (…github.io).");
+    }
+    if (!Nube.tieneLlave()) return pantallaLlave();
+  }
+
   let texto;
+  let traido = null;
   try {
-    const r = await fetch("/api/menu", { cache: "no-store" });
-    if (!r.ok) throw new Error();
-    texto = await r.text();
-  } catch {
-    fallo("El editor no está disponible acá", "La carta solo se puede editar desde la notebook del local, con el acceso “Editar carta” del escritorio.");
+    if (EN_INTERNET) {
+      $(".cargando").textContent = "Trayendo la carta…";
+      texto = await Nube.cargar();
+    } else {
+      traido = await traerDelCelular();
+      const r = await fetch("/api/menu", { cache: "no-store" });
+      if (!r.ok) throw new Error();
+      texto = await r.text();
+    }
+  } catch (e) {
+    if (EN_INTERNET && e.codigo === 401) {
+      Nube.salir();
+      return pantallaLlave(e.message + " Hacé una nueva.");
+    }
+    if (EN_INTERNET) {
+      return fallo("No pude traer la carta", e.message,
+        el("button", { type: "button", class: "btn principal", onclick: () => location.reload() }, "Probar de nuevo"));
+    }
+    fallo("El editor no está disponible acá", "La carta solo se puede editar desde la notebook del local (acceso “Editar carta” del escritorio) o desde el celular, con la dirección de la carta en internet terminada en /editar.");
     return;
   }
   try {
-    datos = JSON.parse(texto);
+    cargarDatos(JSON.parse(texto));
   } catch {
     fallo("menu.json quedó mal escrito", "Alguien lo cambió a mano y le falta una coma, comilla o llave. Abrí “Carta y QR”: la ventana negra dice en qué línea está el error. Si no, en la carpeta hay una copia anterior llamada menu.anterior.json.");
     return;
   }
-  datos.negocio ||= {};
-  datos.categorias ||= [];
-  datos.ofertas ||= [];
-  datos.sugerencias ||= [];
   dibujar();
   actualizarEstado();
   consultarPublicacion();
+  if (traido && traido.estado === "traido") {
+    avisar("✓ Se trajeron los cambios que hiciste desde el celular.");
+  } else if (traido && traido.estado === "pendiente") {
+    mostrarDialogo("Hay cambios hechos desde el celular",
+      el("p", {}, "Desde el celular se publicaron cambios, pero acá tenés cambios guardados que todavía no publicaste, así que no los traje para no mezclar."),
+      el("p", {}, el("b", {}, "Tocá “Publicar”: "), "se juntan los dos. Si cambiaste lo mismo en los dos lados (por ejemplo, el precio del mismo producto), queda lo de la notebook."));
+  }
   // Si queda abierto, el estado de las ofertas ("Se ve ahora", "Hoy desde…") se actualiza solo.
   setInterval(() => {
     if (!document.activeElement || document.activeElement === document.body) dibujar();
