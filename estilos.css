@@ -169,7 +169,6 @@ a.dato span { text-decoration: underline; text-decoration-color: rgba(252, 233, 
   margin: 0 auto;
   display: flex;
   align-items: center;
-  gap: 8px;
   padding: 10px 0 10px 12px;
 }
 .nav-buscar {
@@ -190,9 +189,12 @@ a.dato span { text-decoration: underline; text-decoration-color: rgba(252, 233, 
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding: 2px 12px 2px 2px;
+  padding: 2px 28px 2px 10px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  /* Bordes esfumados: las pastillas no se cortan de golpe y a la derecha se nota que hay más. */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 28px), transparent 100%);
 }
 .pildoras::-webkit-scrollbar { display: none; }
 .pildora {
