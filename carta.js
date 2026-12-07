@@ -854,7 +854,7 @@
     hojaCaja.innerHTML = "";
     document.documentElement.className = "";
     hojaAbierta = null;
-    if (!desdeHistorial && history.state && history.state.hoja) history.back();
+    if (!desdeHistorial && history.state && history.state.hoja) history.go(history.state.mozo ? -2 : -1);
     if (ultimoFoco && ultimoFoco.focus && document.body.contains(ultimoFoco)) ultimoFoco.focus();
   }
 
@@ -1004,6 +1004,8 @@
   }
 
   function abrirMozo() {
+    var desdePedido = !hoja.hidden;
+    ocultarAviso(); // pantalla limpia para el mozo
     abrirHoja("mozo",
       '<div class="mozo">' +
         '<p class="mozo-titulo" id="hoja-titulo">' + esc(negocio.nombre || "Pedido") + "</p>" +
@@ -1015,6 +1017,14 @@
         '<p class="mozo-ayuda">Mostrale esta pantalla al mozo o en la caja.</p>' +
         '<button class="boton-principal" type="button" data-volver-pedido="1"><span>Volver</span></button>' +
       "</div>");
+    // Así el botón "atrás" del celular vuelve al pedido en vez de cerrar todo.
+    if (desdePedido) {
+      try { history.pushState({ hoja: true, mozo: true }, ""); } catch (e) { /* sin historial */ }
+    }
+  }
+
+  function volverAlPedido() {
+    abrirHoja("pedido", pedidoHTML());
   }
 
   // ---------- Compartir y avisos ----------
@@ -1034,7 +1044,12 @@
     avisoFlotante.textContent = texto;
     avisoFlotante.className = "aviso-flotante visible";
     clearTimeout(temporizadorAviso);
-    temporizadorAviso = setTimeout(function () { avisoFlotante.className = "aviso-flotante"; }, 1800);
+    temporizadorAviso = setTimeout(ocultarAviso, 1800);
+  }
+
+  function ocultarAviso() {
+    clearTimeout(temporizadorAviso);
+    avisoFlotante.className = "aviso-flotante";
   }
 
   // ---------- Toques ----------
@@ -1086,7 +1101,11 @@
     }
 
     if (t.closest("[data-mostrar-mozo]")) { abrirMozo(); return; }
-    if (t.closest("[data-volver-pedido]")) { abrirHoja("pedido", pedidoHTML()); return; }
+    if (t.closest("[data-volver-pedido]")) {
+      if (history.state && history.state.mozo) history.back(); // vuelve por el historial (lo atiende "popstate")
+      else volverAlPedido();
+      return;
+    }
 
     if ((el = t.closest("[data-modo]"))) {
       formulario.modo = el.getAttribute("data-modo");
@@ -1135,6 +1154,7 @@
     if (e.key === "Escape" && hojaAbierta) cerrarHoja();
   });
   window.addEventListener("popstate", function () {
+    if (hojaAbierta === "mozo" && history.state && history.state.hoja) { volverAlPedido(); return; }
     cerrarHoja(true);
   });
 
