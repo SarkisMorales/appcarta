@@ -239,13 +239,22 @@
 
   // ---------- Carga ----------
 
+  var cargando = false;
   function cargar() {
+    if (cargando || datos) return;
+    cargando = true;
     // no-cache: el celular siempre pregunta si hay precios nuevos.
-    // index.html ya lo empezó a pedir apenas abrió la página (window.cartaMenu).
-    (window.cartaMenu || fetch("menu.json", { cache: "no-cache" }))
+    // index.html ya lo empezó a pedir apenas abrió la página (window.cartaMenu); si hay que reintentar, se pide de nuevo.
+    var pedidoMenu = window.cartaMenu || fetch("menu.json", { cache: "no-cache" });
+    window.cartaMenu = null;
+    pedidoMenu
       .then(function (r) {
         if (!r.ok) throw new Error("No se encontró menu.json (error " + r.status + ")");
         return r.text();
+      }, function () {
+        var e = new Error("sin señal");
+        e.sinSenal = true;
+        throw e;
       })
       .then(function (texto) {
         var d;
@@ -254,6 +263,7 @@
         } catch (e) {
           throw new Error(explicarErrorJson(e, texto));
         }
+        cargando = false;
         datos = d;
         preparar();
         pedido = leerPedido();
@@ -265,10 +275,20 @@
         });
       })
       .catch(function (e) {
+        cargando = false;
+        // Lo más común en la mesa: poca señal o el celular sin datos. Mensaje claro y un botón para reintentar.
         carta.innerHTML =
-          '<div class="aviso-error"><strong>No se pudo cargar la carta.</strong><br>' + esc(e.message) + "</div>";
+          '<div class="aviso-error"><strong>No se pudo cargar la carta.</strong><br>' +
+          (e.sinSenal ? "Parece que el celular no tiene internet en este momento. Revisá los datos o el WiFi y probá de nuevo." : esc(e.message)) +
+          '<button class="boton-principal boton-reintentar" type="button" data-reintentar="1"><span>Probar de nuevo</span></button>' +
+          "</div>";
       });
   }
+
+  // Si vuelve la señal sola, la carta se carga sin tocar nada.
+  window.addEventListener("online", function () {
+    if (!datos) cargar();
+  });
 
   function explicarErrorJson(e, texto) {
     var msg = String(e.message || e);
@@ -1110,6 +1130,12 @@
     if ((el = t.closest("[data-modo]"))) {
       formulario.modo = el.getAttribute("data-modo");
       refrescarPedido();
+      return;
+    }
+
+    if (t.closest("[data-reintentar]")) {
+      carta.innerHTML = '<p class="cargando">Cargando carta…</p>';
+      cargar();
       return;
     }
 

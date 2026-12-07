@@ -245,6 +245,7 @@ a.dato span { text-decoration: underline; text-decoration-color: rgba(252, 233, 
   color: #7A1A00;
   font-size: 15px;
 }
+.aviso-error .boton-reintentar { width: 100%; margin-top: 14px; justify-content: center; }
 .seccion { padding-top: 22px; scroll-margin-top: 70px; }
 .seccion-cabeza {
   display: flex;
