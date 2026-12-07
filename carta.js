@@ -239,13 +239,22 @@
 
   // ---------- Carga ----------
 
+  var cargando = false;
   function cargar() {
+    if (cargando || datos) return;
+    cargando = true;
     // no-cache: el celular siempre pregunta si hay precios nuevos.
-    // index.html ya lo empezó a pedir apenas abrió la página (window.cartaMenu).
-    (window.cartaMenu || fetch("menu.json", { cache: "no-cache" }))
+    // index.html ya lo empezó a pedir apenas abrió la página (window.cartaMenu); si hay que reintentar, se pide de nuevo.
+    var pedidoMenu = window.cartaMenu || fetch("menu.json", { cache: "no-cache" });
+    window.cartaMenu = null;
+    pedidoMenu
       .then(function (r) {
         if (!r.ok) throw new Error("No se encontró menu.json (error " + r.status + ")");
         return r.text();
+      }, function () {
+        var e = new Error("sin señal");
+        e.sinSenal = true;
+        throw e;
       })
       .then(function (texto) {
         var d;
@@ -254,6 +263,9 @@
         } catch (e) {
           throw new Error(explicarErrorJson(e, texto));
         }
+        cargando = false;
+        textoMenu = texto;
+        revisadaEn = Date.now();
         datos = d;
         preparar();
         pedido = leerPedido();
@@ -261,14 +273,57 @@
         // Si la carta queda abierta, las ofertas se prenden y apagan solas a su hora.
         setInterval(revisarHorario, 60000);
         document.addEventListener("visibilitychange", function () {
-          if (!document.hidden) revisarHorario();
+          if (!document.hidden) alVolver();
+        });
+        // Safari y Chrome a veces guardan la página entera y la muestran tal cual al volver.
+        window.addEventListener("pageshow", function (ev) {
+          if (ev.persisted) alVolver();
         });
       })
       .catch(function (e) {
+        cargando = false;
+        // Lo más común en la mesa: poca señal o el celular sin datos. Mensaje claro y un botón para reintentar.
         carta.innerHTML =
-          '<div class="aviso-error"><strong>No se pudo cargar la carta.</strong><br>' + esc(e.message) + "</div>";
+          '<div class="aviso-error"><strong>No se pudo cargar la carta.</strong><br>' +
+          (e.sinSenal ? "Parece que el celular no tiene internet en este momento. Revisá los datos o el WiFi y probá de nuevo." : esc(e.message)) +
+          '<button class="boton-principal boton-reintentar" type="button" data-reintentar="1"><span>Probar de nuevo</span></button>' +
+          "</div>";
       });
   }
+
+  // ---------- Precios al día ----------
+  // Si el cliente deja la carta abierta y vuelve más tarde (otro día, o después de usar otra app),
+  // se fija si se publicaron precios nuevos. Con una ventana abierta no cambia nada, para no molestar.
+  var MINUTOS_REVISAR = 10;
+  var revisadaEn = 0;
+  var textoMenu = "";
+
+  function alVolver() {
+    revisarHorario();
+    revisarPrecios();
+  }
+
+  function revisarPrecios() {
+    if (!datos || hojaAbierta || Date.now() - revisadaEn < MINUTOS_REVISAR * 60000) return;
+    revisadaEn = Date.now();
+    fetch("menu.json", { cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (texto) {
+        if (!texto || texto === textoMenu || hojaAbierta) return;
+        var d = JSON.parse(texto); // si viniera roto, queda la carta que ya estaba
+        textoMenu = texto;
+        datos = d;
+        preparar();
+        pedido = leerPedido();
+        dibujarTodo();
+      })
+      .catch(function () { /* sin señal: queda la carta que ya estaba */ });
+  }
+
+  // Si vuelve la señal sola, la carta se carga sin tocar nada.
+  window.addEventListener("online", function () {
+    if (!datos) cargar();
+  });
 
   function explicarErrorJson(e, texto) {
     var msg = String(e.message || e);
@@ -854,7 +909,7 @@
     hojaCaja.innerHTML = "";
     document.documentElement.className = "";
     hojaAbierta = null;
-    if (!desdeHistorial && history.state && history.state.hoja) history.back();
+    if (!desdeHistorial && history.state && history.state.hoja) history.go(history.state.mozo ? -2 : -1);
     if (ultimoFoco && ultimoFoco.focus && document.body.contains(ultimoFoco)) ultimoFoco.focus();
   }
 
@@ -1004,6 +1059,8 @@
   }
 
   function abrirMozo() {
+    var desdePedido = !hoja.hidden;
+    ocultarAviso(); // pantalla limpia para el mozo
     abrirHoja("mozo",
       '<div class="mozo">' +
         '<p class="mozo-titulo" id="hoja-titulo">' + esc(negocio.nombre || "Pedido") + "</p>" +
@@ -1015,6 +1072,14 @@
         '<p class="mozo-ayuda">Mostrale esta pantalla al mozo o en la caja.</p>' +
         '<button class="boton-principal" type="button" data-volver-pedido="1"><span>Volver</span></button>' +
       "</div>");
+    // Así el botón "atrás" del celular vuelve al pedido en vez de cerrar todo.
+    if (desdePedido) {
+      try { history.pushState({ hoja: true, mozo: true }, ""); } catch (e) { /* sin historial */ }
+    }
+  }
+
+  function volverAlPedido() {
+    abrirHoja("pedido", pedidoHTML());
   }
 
   // ---------- Compartir y avisos ----------
@@ -1034,7 +1099,12 @@
     avisoFlotante.textContent = texto;
     avisoFlotante.className = "aviso-flotante visible";
     clearTimeout(temporizadorAviso);
-    temporizadorAviso = setTimeout(function () { avisoFlotante.className = "aviso-flotante"; }, 1800);
+    temporizadorAviso = setTimeout(ocultarAviso, 1800);
+  }
+
+  function ocultarAviso() {
+    clearTimeout(temporizadorAviso);
+    avisoFlotante.className = "aviso-flotante";
   }
 
   // ---------- Toques ----------
@@ -1086,11 +1156,21 @@
     }
 
     if (t.closest("[data-mostrar-mozo]")) { abrirMozo(); return; }
-    if (t.closest("[data-volver-pedido]")) { abrirHoja("pedido", pedidoHTML()); return; }
+    if (t.closest("[data-volver-pedido]")) {
+      if (history.state && history.state.mozo) history.back(); // vuelve por el historial (lo atiende "popstate")
+      else volverAlPedido();
+      return;
+    }
 
     if ((el = t.closest("[data-modo]"))) {
       formulario.modo = el.getAttribute("data-modo");
       refrescarPedido();
+      return;
+    }
+
+    if (t.closest("[data-reintentar]")) {
+      carta.innerHTML = '<p class="cargando">Cargando carta…</p>';
+      cargar();
       return;
     }
 
@@ -1135,6 +1215,7 @@
     if (e.key === "Escape" && hojaAbierta) cerrarHoja();
   });
   window.addEventListener("popstate", function () {
+    if (hojaAbierta === "mozo" && history.state && history.state.hoja) { volverAlPedido(); return; }
     cerrarHoja(true);
   });
 
