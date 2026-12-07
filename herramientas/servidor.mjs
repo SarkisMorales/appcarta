@@ -5,7 +5,7 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { RAIZ, revisarMenu, urlPublica } from "./revisar-menu.mjs";
 import { publicar } from "./publicar.mjs";
 import { actualizarMetas } from "./metas.mjs";
@@ -149,6 +149,18 @@ async function api(req, res, ruta, url) {
         : e.message;
       return responderJson(res, 400, { error: msg });
     }
+  }
+
+  // ¿Hay cambios guardados que todavía no se publicaron? Solo mira esta carpeta (no usa internet).
+  if (ruta === "/api/estado" && req.method === "GET") {
+    const git = (args) => spawnSync("git", args, { cwd: RAIZ, encoding: "utf8", windowsHide: true });
+    const remoto = git(["remote", "get-url", "origin"]);
+    if (remoto.error || remoto.status !== 0) return responderJson(res, 200, { sinPublicar: null });
+    const cambios = git(["status", "--porcelain"]);
+    const adelante = git(["rev-list", "--count", "@{u}..HEAD"]);
+    const sinPublicar = (cambios.status === 0 && cambios.stdout.trim() !== "") ||
+      (adelante.status === 0 && Number(adelante.stdout.trim()) > 0);
+    return responderJson(res, 200, { sinPublicar });
   }
 
   if (ruta === "/api/publicar" && req.method === "POST") {

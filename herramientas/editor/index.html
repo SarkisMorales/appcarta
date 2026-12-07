@@ -12,7 +12,7 @@
   <header class="barra">
     <div class="titulo">
       <strong>Editor de la carta</strong>
-      <span id="estado" class="estado"></span>
+      <span id="estado" class="estado" role="status"></span>
     </div>
     <input id="buscar" class="buscar" type="search" placeholder="Buscar producto…" aria-label="Buscar producto">
     <div class="acciones">
@@ -23,9 +23,12 @@
     </div>
   </header>
 
-  <main id="contenido" class="contenido">
-    <p class="cargando">Cargando la carta…</p>
-  </main>
+  <div class="pagina">
+    <nav id="indice" class="indice" aria-label="Ir a una parte de la carta"></nav>
+    <main id="contenido" class="contenido">
+      <p class="cargando">Cargando la carta…</p>
+    </main>
+  </div>
 
   <datalist id="etiquetas"></datalist>
   <datalist id="etiquetas-ofertas"></datalist>

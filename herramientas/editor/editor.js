@@ -141,19 +141,39 @@ function marcar() {
   actualizarEstado();
 }
 
+// null = no se sabe (carpeta sin GitHub o sin respuesta); true = hay cambios guardados que los clientes todavía no ven.
+let sinPublicar = null;
+
+async function consultarPublicacion() {
+  try {
+    sinPublicar = (await pedir("/api/estado")).sinPublicar;
+  } catch {
+    sinPublicar = null;
+  }
+  actualizarEstado();
+}
+
 function actualizarEstado() {
   const estado = $("#estado");
   if (guardando) {
     estado.textContent = "Guardando…";
     estado.className = "estado";
   } else if (sinGuardar) {
-    estado.textContent = "Cambios sin guardar";
+    estado.textContent = "● Tenés cambios sin guardar";
     estado.className = "estado pendiente";
+  } else if (sinPublicar) {
+    estado.textContent = "● Guardado. Falta publicar para que lo vean los clientes";
+    estado.className = "estado publicar";
+  } else if (sinPublicar === false) {
+    estado.textContent = "✓ Todo guardado y publicado";
+    estado.className = "estado listo";
   } else {
     estado.textContent = "✓ Todo guardado";
     estado.className = "estado listo";
   }
   $("#guardar").disabled = !sinGuardar || guardando;
+  $("#guardar").classList.toggle("atencion", sinGuardar && !guardando);
+  $("#publicar").classList.toggle("atencion", !sinGuardar && !!sinPublicar);
 }
 
 // ---------- Campos ----------
@@ -231,8 +251,14 @@ function botonesMover(lista, i) {
     dibujar();
   };
   return el("span", { class: "mover" },
-    el("button", { type: "button", class: "icono", title: "Subir", disabled: i === 0, onclick: () => mover(i - 1) }, "↑"),
-    el("button", { type: "button", class: "icono", title: "Bajar", disabled: i === lista.length - 1, onclick: () => mover(i + 1) }, "↓"));
+    el("button", { type: "button", class: "btn secundario chico", title: "Mover un lugar más arriba", disabled: i === 0, onclick: () => mover(i - 1) }, "↑ Subir"),
+    el("button", { type: "button", class: "btn secundario chico", title: "Mover un lugar más abajo", disabled: i === lista.length - 1, onclick: () => mover(i + 1) }, "↓ Bajar"));
+}
+
+// Botón para abrir o cerrar todos los datos de un producto, oferta o agregado.
+function botonEditar(abierto, alternar) {
+  return el("button", { type: "button", class: "btn secundario editar" + (abierto ? " cerrar" : ""), onclick: alternar },
+    abierto ? "▴ Cerrar" : "✏️ Editar");
 }
 
 // ---------- Acomodar fotos (zoom y posición) ----------
@@ -513,7 +539,7 @@ function bloqueNegocio() {
         })
       : null);
 
-  return el("details", { class: "bloque negocio", open: negocioAbierto, ontoggle: (e) => { negocioAbierto = e.target.open; } },
+  return el("details", { id: "sec-negocio", class: "bloque negocio", open: negocioAbierto, ontoggle: (e) => { negocioAbierto = e.target.open; } },
     el("summary", {}, el("strong", {}, "Datos del local"), el("span", {}, " · nombre, horario, WhatsApp, pedidos, portada y logo")),
     el("div", { class: "columnas" },
       el("div", {},
@@ -594,7 +620,7 @@ function tarjetaOferta(o, i) {
       marcar();
       dibujar();
     }, "Pausar la oferta sin borrarla"),
-    el("button", { type: "button", class: "icono editar", title: abierto ? "Cerrar" : "Editar todo", onclick: alternar }, abierto ? "▴" : "✎"));
+    botonEditar(abierto, alternar));
 
   let detalle = null;
   if (abierto) {
@@ -620,7 +646,7 @@ function tarjetaOferta(o, i) {
       el("div", { class: "acciones-producto" },
         botonesMover(datos.ofertas, i),
         el("button", {
-          type: "button", class: "link peligro",
+          type: "button", class: "btn chico borrar",
           onclick: () => {
             if (!confirm(`¿Borrar la oferta “${o.titulo || "sin nombre"}”?\n\nSi solo querés que no se vea por un tiempo, mejor pausala.`)) return;
             datos.ofertas.splice(i, 1);
@@ -628,14 +654,14 @@ function tarjetaOferta(o, i) {
             marcar();
             dibujar();
           },
-        }, "Borrar oferta")));
+        }, "🗑 Borrar oferta")));
   }
   return el("article", { class: "producto oferta" + (o.activa === false ? " agotado" : "") + (abierto ? " abierto" : "") }, fila, detalle);
 }
 
 function bloqueOfertas() {
   const ofertas = datos.ofertas;
-  return el("section", { class: "bloque categoria ofertas", hidden: $("#buscar").value.trim() !== "" },
+  return el("section", { id: "sec-ofertas", class: "bloque categoria ofertas", hidden: $("#buscar").value.trim() !== "" },
     el("div", { class: "cat-cabecera" },
       el("span", { class: "emoji-fijo", "aria-hidden": "true" }, "🔥"),
       el("h2", { class: "titulo-bloque" }, "Ofertas y combos"),
@@ -674,7 +700,7 @@ function tarjetaSugerencia(s, i) {
       marcar();
       dibujar();
     }, "Si está agotado no se ofrece, pero no se borra"),
-    el("button", { type: "button", class: "icono editar", title: abierto ? "Cerrar" : "Editar todo", onclick: alternar }, abierto ? "▴" : "✎"));
+    botonEditar(abierto, alternar));
 
   let detalle = null;
   if (abierto) {
@@ -691,7 +717,7 @@ function tarjetaSugerencia(s, i) {
       el("div", { class: "acciones-producto" },
         botonesMover(datos.sugerencias, i),
         el("button", {
-          type: "button", class: "link peligro",
+          type: "button", class: "btn chico borrar",
           onclick: () => {
             if (!confirm(`¿Borrar “${s.nombre || "esto"}” de “¿Le sumás algo?”?\n\nSi solo se terminó, mejor marcalo como Agotado.`)) return;
             datos.sugerencias.splice(i, 1);
@@ -699,7 +725,7 @@ function tarjetaSugerencia(s, i) {
             marcar();
             dibujar();
           },
-        }, "Borrar")));
+        }, "🗑 Borrar")));
   }
   return el("article", { class: "producto" + (agotado ? " agotado" : "") + (abierto ? " abierto" : "") }, fila, detalle);
 }
@@ -707,7 +733,7 @@ function tarjetaSugerencia(s, i) {
 function bloqueSugerencias() {
   const lista = datos.sugerencias;
   const enVenta = lista.filter((s) => s.disponible !== false).length;
-  return el("section", { class: "bloque categoria sumas", hidden: $("#buscar").value.trim() !== "" },
+  return el("section", { id: "sec-sumas", class: "bloque categoria sumas", hidden: $("#buscar").value.trim() !== "" },
     el("div", { class: "cat-cabecera" },
       el("span", { class: "emoji-fijo", "aria-hidden": "true" }, "➕"),
       el("h2", { class: "titulo-bloque" }, "“¿Le sumás algo?”"),
@@ -781,9 +807,16 @@ function tarjetaProducto(c, ci, p, pi) {
   const marcas = el("span", { class: "marcas" },
     p.destacado ? el("span", { class: "marca destacado", title: "Se ve en grande en la carta" }, "⭐ Recomendado") : null,
     descuento(p.precio, p.precio_anterior) > 0 ? el("span", { class: "marca oferta", title: "Aparece también en Ofertas" }, `🔥 -${descuento(p.precio, p.precio_anterior)}%`) : null);
-  const precio = p.variantes && p.variantes.length
-    ? el("button", { type: "button", class: "tamanos", onclick: alternar }, `${p.variantes.length} tamaños`)
-    : campoPrecio(null, p, "precio", { alCambiar: () => dibujarMarcas() });
+  // Con un solo tamaño se edita el precio ahí mismo; con varios, se abre para verlos todos.
+  const variantes = Array.isArray(p.variantes) ? p.variantes : [];
+  const preciosTamanos = variantes.map((v) => v.precio).filter((n) => n != null);
+  const precio = variantes.length > 1
+    ? el("button", { type: "button", class: "tamanos", onclick: alternar, title: "Ver y cambiar los precios de cada tamaño" },
+        el("b", {}, `${variantes.length} tamaños`),
+        preciosTamanos.length ? el("small", {}, `desde $ ${pesos(Math.min(...preciosTamanos))}`) : null)
+    : variantes.length === 1
+      ? campoPrecio(null, variantes[0], "precio")
+      : campoPrecio(null, p, "precio", { alCambiar: () => dibujarMarcas() });
 
   const fila = el("div", { class: "fila" },
     el("div", { class: "mini", onclick: alternar }, p.foto ? imagenEncuadrada(p.foto, p.foto_ajuste) : el("span", {}, c.emoji || "🍽️")),
@@ -795,7 +828,7 @@ function tarjetaProducto(c, ci, p, pi) {
       marcar();
       dibujar();
     }, "Si está agotado no aparece en la carta, pero no se borra"),
-    el("button", { type: "button", class: "icono editar", title: abierto ? "Cerrar" : "Editar todo", onclick: alternar }, abierto ? "▴" : "✎"));
+    botonEditar(abierto, alternar));
 
   // Actualiza las marcas (⭐ / 🔥) sin redibujar todo, así no se pierde lo que se está escribiendo.
   function dibujarMarcas() {
@@ -851,7 +884,7 @@ function tarjetaProducto(c, ci, p, pi) {
           }, datos.categorias.map((otra, i) => el("option", { value: i, selected: i === ci }, `${otra.emoji || ""} ${otra.nombre || "Sin nombre"}`)))),
         botonesMover(c.productos, pi),
         el("button", {
-          type: "button", class: "link peligro",
+          type: "button", class: "btn chico borrar",
           onclick: () => {
             if (!confirm(`¿Borrar “${p.nombre || "este producto"}” de la carta?\n\nSi solo se terminó, mejor marcalo como Agotado.`)) return;
             c.productos.splice(pi, 1);
@@ -859,7 +892,7 @@ function tarjetaProducto(c, ci, p, pi) {
             marcar();
             dibujar();
           },
-        }, "Borrar producto")));
+        }, "🗑 Borrar producto")));
   }
 
   return el("article", { class: "producto" + (agotado ? " agotado" : "") + (abierto ? " abierto" : ""), hidden: !coincide(p) }, fila, detalle);
@@ -871,7 +904,7 @@ function tarjetaCategoria(c, ci) {
   const filtrando = $("#buscar").value.trim() !== "";
   const visibles = productos.filter(coincide).length;
 
-  return el("section", { class: "bloque categoria" + (oculta ? " oculta" : ""), hidden: filtrando && !visibles },
+  return el("section", { id: "cat-" + ci, class: "bloque categoria" + (oculta ? " oculta" : ""), hidden: filtrando && !visibles },
     el("div", { class: "cat-cabecera" },
       el("input", {
         class: "emoji", type: "text", value: c.emoji || "", list: "emojis", "aria-label": "Emoji de la categoría",
@@ -891,7 +924,7 @@ function tarjetaCategoria(c, ci) {
       }, "Ocultar toda la categoría sin borrarla"),
       botonesMover(datos.categorias, ci),
       el("button", {
-        type: "button", class: "icono peligro", title: "Borrar categoría",
+        type: "button", class: "btn chico borrar", title: "Borrar la categoría con todos sus productos",
         onclick: () => {
           const aviso = productos.length ? ` y sus ${productos.length} productos` : "";
           if (!confirm(`¿Borrar la categoría “${c.nombre || "sin nombre"}”${aviso}?`)) return;
@@ -899,7 +932,7 @@ function tarjetaCategoria(c, ci) {
           marcar();
           dibujar();
         },
-      }, "🗑")),
+      }, "🗑 Borrar")),
     el("div", { class: "productos" }, productos.map((p, pi) => tarjetaProducto(c, ci, p, pi))),
     el("button", {
       type: "button", class: "agregar",
@@ -915,9 +948,58 @@ function tarjetaCategoria(c, ci) {
     }, "+ Agregar producto"));
 }
 
+// ---------- Guía rápida y menú de la izquierda ----------
+
+const GUIA_OCULTA = "editor-guia-oculta";
+function guiaOculta() {
+  try { return localStorage.getItem(GUIA_OCULTA) === "1"; } catch { return false; }
+}
+
+function bloqueGuia() {
+  if (guiaOculta()) return null;
+  return el("section", { class: "bloque guia" },
+    el("div", { class: "guia-cabecera" },
+      el("h2", {}, "Cómo se usa"),
+      el("button", {
+        type: "button", class: "link",
+        onclick: () => { try { localStorage.setItem(GUIA_OCULTA, "1"); } catch { /* sin memoria del navegador */ } dibujar(); },
+      }, "Ya entendí, ocultar")),
+    el("ol", { class: "pasos" },
+      el("li", {}, el("b", {}, "Cambiá lo que quieras: "), "precios, nombres, fotos, productos agotados."),
+      el("li", {}, el("b", {}, "Tocá “Guardar” "), "(arriba a la derecha). Queda guardado en esta notebook."),
+      el("li", {}, el("b", {}, "Tocá “Publicar”. "), "En 1 o 2 minutos lo ven los clientes en el celular.")),
+    el("ul", { class: "referencias" },
+      el("li", {}, el("span", { class: "punto verde" }), el("b", {}, "En venta: "), "el producto se ve en la carta. Apagado = ", el("b", {}, "Agotado"), ": se esconde, pero no se borra."),
+      el("li", {}, el("span", { class: "punto verde" }), el("b", {}, "Visible: "), "la categoría entera se ve en la carta. Apagado = ", el("b", {}, "Oculta"), "."),
+      el("li", {}, el("span", { class: "punto marron" }), el("b", {}, "✏️ Editar: "), "abre todos los datos: descripción, foto, tamaños, oferta, recomendado.")));
+}
+
+function dibujarIndice() {
+  const ir = (id) => (e) => {
+    e.preventDefault();
+    const destino = document.getElementById(id);
+    if (!destino) return;
+    if (destino.tagName === "DETAILS") { destino.open = true; negocioAbierto = true; }
+    destino.scrollIntoView({ block: "start" });
+  };
+  const item = (id, emoji, texto, cuenta, extra = "") => el("a", { href: "#" + id, class: "indice-item" + extra, onclick: ir(id) },
+    el("span", { class: "indice-emoji", "aria-hidden": "true" }, emoji),
+    el("span", { class: "indice-texto" }, texto),
+    cuenta != null ? el("span", { class: "indice-cuenta" }, String(cuenta)) : null);
+  $("#indice").replaceChildren(
+    el("span", { class: "indice-rotulo" }, "Ir a"),
+    item("sec-negocio", "🏠", "Datos del local", null),
+    item("sec-ofertas", "🔥", "Ofertas y combos", datos.ofertas.length),
+    item("sec-sumas", "➕", "¿Le sumás algo?", datos.sugerencias.length),
+    el("span", { class: "indice-rotulo" }, "Categorías"),
+    ...datos.categorias.map((c, ci) => item("cat-" + ci, c.emoji || "🍽️", c.nombre || "Sin nombre", (c.productos || []).length, c.disponible === false ? " oculta" : "")));
+}
+
 function dibujar() {
   const y = window.scrollY;
+  dibujarIndice();
   $("#contenido").replaceChildren(
+    bloqueGuia(),
     bloqueNegocio(),
     bloqueOfertas(),
     bloqueSugerencias(),
@@ -1053,6 +1135,7 @@ async function guardar() {
     });
     datos.actualizado = r.actualizado;
     sinGuardar = false;
+    sinPublicar = true;
     avisar(sinPrecio.length
       ? `Guardado. Sin precio (en la carta dice “Consultar”): ${sinPrecio.join(", ")}.`
       : "Guardado. Para verlo, recargá la pestaña de la carta.");
@@ -1087,6 +1170,7 @@ async function publicarCarta() {
   } finally {
     boton.disabled = false;
     $("#dialogo-cerrar").disabled = false;
+    consultarPublicacion();
   }
 }
 
@@ -1095,7 +1179,7 @@ async function publicarCarta() {
 function fallo(titulo, texto) {
   $("#contenido").replaceChildren(el("div", { class: "bloque fallo" }, el("h2", {}, titulo), el("p", {}, texto)));
   // En internet (o con la notebook apagada) no queda ningún botón de editar a la vista.
-  document.querySelectorAll(".acciones, .buscar, #estado").forEach((e) => { e.hidden = true; });
+  document.querySelectorAll(".acciones, .buscar, #estado, #indice").forEach((e) => { e.hidden = true; });
 }
 
 async function iniciar() {
@@ -1124,6 +1208,7 @@ async function iniciar() {
   datos.sugerencias ||= [];
   dibujar();
   actualizarEstado();
+  consultarPublicacion();
   // Si queda abierto, el estado de las ofertas ("Se ve ahora", "Hoy desde…") se actualiza solo.
   setInterval(() => {
     if (!document.activeElement || document.activeElement === document.body) dibujar();
