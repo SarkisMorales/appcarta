@@ -524,6 +524,56 @@ function bloqueFoto(obj, clave, nombreSugerido, alternativa, rotulo, formas) {
     archivo);
 }
 
+// ---------- Letra de la carta ----------
+// Misma lista que carta.js (TIPOGRAFIAS): si se agrega una, sumarla en los dos lados.
+const TIPOGRAFIAS = [
+  { clave: "fredoka", nombre: "Fredoka", nota: "La de siempre: redonda y simpática", familia: '"Fredoka", sans-serif', google: "Fredoka:wght@500;600;700" },
+  { clave: "baloo", nombre: "Baloo 2", nota: "Parecida a la de siempre, más gordita", familia: '"Baloo 2", sans-serif', google: "Baloo+2:wght@500;600;700;800" },
+  { clave: "fraunces", nombre: "Fraunces", nota: "Clásica de panadería, más elegante", familia: '"Fraunces", serif', google: "Fraunces:wght@900", unaSola: true },
+  { clave: "caprasimo", nombre: "Caprasimo", nota: "Retro, años 70", familia: '"Caprasimo", serif', google: "Caprasimo", unaSola: true },
+  { clave: "shrikhand", nombre: "Shrikhand", nota: "Inclinada, muy golosa", familia: '"Shrikhand", serif', google: "Shrikhand", unaSola: true },
+  { clave: "bricolage", nombre: "Bricolage", nota: "Moderna y prolija", familia: '"Bricolage Grotesque", sans-serif', google: "Bricolage+Grotesque:wght@600;700;800" },
+  { clave: "bebas", nombre: "Bebas Neue", nota: "Alta y finita, todo en mayúsculas", familia: '"Bebas Neue", sans-serif', google: "Bebas+Neue", unaSola: true },
+];
+let letrasPedidas = false;
+
+function bloqueTipografia(n) {
+  // Para que cada muestra se vea con su letra, el editor baja las 7 (solo acá, no en la carta).
+  if (!letrasPedidas) {
+    letrasPedidas = true;
+    document.head.append(el("link", {
+      rel: "stylesheet",
+      href: "https://fonts.googleapis.com/css2?" + ["Nunito:wght@600;800", ...TIPOGRAFIAS.map((t) => t.google)].map((f) => "family=" + f).join("&") + "&display=swap",
+    }));
+  }
+  const elegida = TIPOGRAFIAS.some((t) => t.clave === n.tipografia) ? n.tipografia : "fredoka";
+  // Muestra con un producto real de la carta (el primero con precio).
+  const ejemplo = (datos.categorias || []).flatMap((c) => c.productos || []).find((p) => p.nombre && p.precio != null)
+    || { nombre: "Medialunas x3", precio: 2400 };
+  const elegir = (clave) => {
+    if (clave === "fredoka") delete n.tipografia;
+    else n.tipografia = clave;
+    marcar();
+    dibujar();
+  };
+  return el("div", { class: "tipografia-config" },
+    el("strong", {}, "Letra de la carta"),
+    el("p", { class: "ayuda" }, "Cambia la letra del nombre del local, los títulos y los precios. El texto chico (descripciones) queda igual para que se lea bien."),
+    el("div", { class: "letras", role: "radiogroup", "aria-label": "Letra de la carta" },
+      TIPOGRAFIAS.map((t) => el("button", {
+        type: "button",
+        class: "letra" + (t.clave === elegida ? " elegida" : ""),
+        role: "radio",
+        "aria-checked": t.clave === elegida ? "true" : "false",
+        onclick: () => elegir(t.clave),
+      },
+        el("span", { class: "letra-rotulo" }, (t.clave === elegida ? "✓ " : "") + t.nombre),
+        el("span", { class: "letra-local", style: `font-family: ${t.familia}${t.unaSola ? "; font-synthesis: none" : ""}` }, n.nombre || "Mi local"),
+        el("span", { class: "letra-producto" }, ejemplo.nombre),
+        el("span", { class: "letra-precio", style: `font-family: ${t.familia}${t.unaSola ? "; font-synthesis: none" : ""}` }, el("small", {}, "$"), pesos(ejemplo.precio)),
+        el("span", { class: "letra-nota" }, t.nota)))));
+}
+
 // ---------- Bloques ----------
 
 function bloqueNegocio() {
@@ -557,7 +607,7 @@ function bloqueNegocio() {
       : null);
 
   return el("details", { id: "sec-negocio", class: "bloque negocio", open: negocioAbierto, ontoggle: (e) => { negocioAbierto = e.target.open; } },
-    el("summary", {}, el("strong", {}, "Datos del local"), el("span", {}, " · nombre, horario, WhatsApp, pedidos, portada y logo")),
+    el("summary", {}, el("strong", {}, "Datos del local"), el("span", {}, " · nombre, horario, WhatsApp, pedidos, portada, logo y letra")),
     el("div", { class: "columnas" },
       el("div", {},
         el("div", { class: "grilla" },
@@ -571,7 +621,8 @@ function bloqueNegocio() {
         pedidos),
       el("div", { class: "fotos-local" },
         bloqueFoto(n, "portada", () => "portada", "Sin portada", "Foto de portada (arriba de todo)", FORMAS.portada),
-        bloqueFoto(n, "logo", () => "logo", "Sin logo", "Logo (opcional)", FORMAS.logo))));
+        bloqueFoto(n, "logo", () => "logo", "Sin logo", "Logo (opcional)", FORMAS.logo))),
+    bloqueTipografia(n));
 }
 
 // ---------- Ofertas ----------

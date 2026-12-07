@@ -335,9 +335,39 @@
       ". Revisá comas, comillas y llaves. Detalle técnico: " + msg;
   }
 
+  // ---------- Letra de la carta ----------
+  // La elige el dueño en el editor (negocio.tipografia). Cambia nombres grandes, precios y títulos;
+  // el texto chico sigue en Nunito para que se lea bien. Misma lista en herramientas/editor/editor.js.
+  var TIPOGRAFIAS = {
+    fredoka: { google: "Fredoka:wght@500;600;700", familia: '"Fredoka", "Arial Rounded MT Bold", system-ui, sans-serif' },
+    baloo: { google: "Baloo+2:wght@500;600;700;800", familia: '"Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif' },
+    fraunces: { google: "Fraunces:wght@900", familia: '"Fraunces", Georgia, serif', unaSola: true },
+    caprasimo: { google: "Caprasimo", familia: '"Caprasimo", Georgia, serif', unaSola: true },
+    shrikhand: { google: "Shrikhand", familia: '"Shrikhand", Georgia, serif', unaSola: true },
+    bricolage: { google: "Bricolage+Grotesque:wght@600;700;800", familia: '"Bricolage Grotesque", system-ui, sans-serif' },
+    bebas: { google: "Bebas+Neue", familia: '"Bebas Neue", "Arial Narrow", sans-serif', unaSola: true }
+  };
+  var tipografiaPuesta = "";
+
+  function aplicarTipografia() {
+    var clave = TIPOGRAFIAS.hasOwnProperty(negocio.tipografia) ? negocio.tipografia : "fredoka";
+    if (clave === tipografiaPuesta) return;
+    tipografiaPuesta = clave;
+    var t = TIPOGRAFIAS[clave];
+    var enlace = document.createElement("link");
+    enlace.rel = "stylesheet";
+    enlace.href = "https://fonts.googleapis.com/css2?family=" + t.google + "&display=swap";
+    document.head.appendChild(enlace);
+    var raiz = document.documentElement.style;
+    raiz.setProperty("--letra-titulos", t.familia);
+    // Letras que vienen en un solo grosor: que el celular no las "engorde" a mano (se ven feas).
+    raiz.setProperty("font-synthesis", t.unaSola ? "none" : "");
+  }
+
   // Arma la lista de cosas que se pueden ver y pedir.
   function preparar() {
     negocio = datos.negocio || {};
+    aplicarTipografia();
     claveGuardado = "carta-pedido:" + slug(negocio.nombre || "carta");
     items = {};
     var idsCategorias = { ofertas: true };

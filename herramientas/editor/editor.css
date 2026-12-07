@@ -578,6 +578,35 @@ input:focus, textarea:focus, select:focus { outline: 3px solid var(--marron); ou
 .pedidos-config .ayuda { margin: 0; }
 .fotos-local { display: flex; flex-direction: column; gap: 22px; }
 
+/* ---------- Letra de la carta ---------- */
+.tipografia-config { margin-top: 22px; padding: 18px; border-radius: 14px; background: var(--fondo); }
+.tipografia-config .ayuda { margin: 6px 0 14px; }
+.letras { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.letra {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 2px solid var(--linea);
+  border-radius: 14px;
+  background: var(--tarjeta);
+  color: var(--texto);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.letra.elegida { border-color: var(--marron); box-shadow: 0 0 0 2px var(--marron); }
+.letra-rotulo { margin-bottom: 6px; color: var(--suave); font-size: 14px; font-weight: 700; }
+.letra.elegida .letra-rotulo { color: var(--marron); }
+.letra-local { max-width: 100%; overflow-wrap: anywhere; font-weight: 700; font-size: 22px; line-height: 1.15; color: var(--texto); }
+.letra-producto { margin-top: 6px; font-family: "Nunito", system-ui, sans-serif; font-weight: 800; font-size: 15px; }
+.letra-precio { font-weight: 700; font-size: 32px; line-height: 1.1; color: var(--rojo); }
+.letra-precio small { font-size: 0.5em; vertical-align: 0.8em; margin-right: 1px; }
+.letra-nota { margin-top: 4px; color: var(--suave); font-size: 14px; }
+@media (max-width: 520px) { .letras { grid-template-columns: 1fr 1fr; gap: 10px; } .letra { padding: 12px; } .letra-precio { font-size: 26px; } .letra-local { font-size: 18px; } }
+
 /* ---------- Acomodar fotos (zoom y posición) ---------- */
 /* Misma cuenta que la carta (estilos.css, .encuadre): --r proporción, --z zoom, --x/--y posición de 0 a 1. */
 
