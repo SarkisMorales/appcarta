@@ -264,6 +264,8 @@
           throw new Error(explicarErrorJson(e, texto));
         }
         cargando = false;
+        textoMenu = texto;
+        revisadaEn = Date.now();
         datos = d;
         preparar();
         pedido = leerPedido();
@@ -271,7 +273,11 @@
         // Si la carta queda abierta, las ofertas se prenden y apagan solas a su hora.
         setInterval(revisarHorario, 60000);
         document.addEventListener("visibilitychange", function () {
-          if (!document.hidden) revisarHorario();
+          if (!document.hidden) alVolver();
+        });
+        // Safari y Chrome a veces guardan la página entera y la muestran tal cual al volver.
+        window.addEventListener("pageshow", function (ev) {
+          if (ev.persisted) alVolver();
         });
       })
       .catch(function (e) {
@@ -283,6 +289,35 @@
           '<button class="boton-principal boton-reintentar" type="button" data-reintentar="1"><span>Probar de nuevo</span></button>' +
           "</div>";
       });
+  }
+
+  // ---------- Precios al día ----------
+  // Si el cliente deja la carta abierta y vuelve más tarde (otro día, o después de usar otra app),
+  // se fija si se publicaron precios nuevos. Con una ventana abierta no cambia nada, para no molestar.
+  var MINUTOS_REVISAR = 10;
+  var revisadaEn = 0;
+  var textoMenu = "";
+
+  function alVolver() {
+    revisarHorario();
+    revisarPrecios();
+  }
+
+  function revisarPrecios() {
+    if (!datos || hojaAbierta || Date.now() - revisadaEn < MINUTOS_REVISAR * 60000) return;
+    revisadaEn = Date.now();
+    fetch("menu.json", { cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (texto) {
+        if (!texto || texto === textoMenu || hojaAbierta) return;
+        var d = JSON.parse(texto); // si viniera roto, queda la carta que ya estaba
+        textoMenu = texto;
+        datos = d;
+        preparar();
+        pedido = leerPedido();
+        dibujarTodo();
+      })
+      .catch(function () { /* sin señal: queda la carta que ya estaba */ });
   }
 
   // Si vuelve la señal sola, la carta se carga sin tocar nada.
