@@ -326,7 +326,8 @@ a.dato span { text-decoration: underline; text-decoration-color: rgba(252, 233, 
   font-size: 14px;
   line-height: 1.35;
 }
-.oferta-precio { margin-top: auto; padding: 6px 52px 0 0; font-size: 27px; }
+/* Alto mínimo = lo que ocupa el botón "+": así el + nunca tapa la descripción. */
+.oferta-precio { margin-top: auto; min-height: 40px; padding: 6px 52px 0 0; font-size: 27px; }
 .oferta-mas-tarde .oferta-foto img { filter: saturate(0.75); }
 .oferta-mas-tarde .sello-tiempo { background: var(--naranja); color: var(--oscuro); }
 
@@ -367,7 +368,7 @@ a.dato span { text-decoration: underline; text-decoration-color: rgba(252, 233, 
   font-size: 13px;
   line-height: 1.35;
 }
-.prod-precio { margin-top: auto; padding: 6px 46px 0 0; font-size: 22px; }
+.prod-precio { margin-top: auto; min-height: 42px; padding: 6px 46px 0 0; font-size: 22px; }
 
 /* Recomendado: tarjeta grande de lado a lado */
 .prod-destacado { grid-column: 1 / -1; }
