@@ -9,7 +9,7 @@
 <script>
   // La carta se mudó: lleva a la misma página en el link nuevo (con lo que venía después del ? y el #).
   (function () {
-    var resto = location.pathname.replace(/^\/appcarta/, "") || "/";
+    var resto = "/"; // dirección vieja que no existe: a la portada
     var busqueda = location.search;
     if (resto === "/" || resto === "/index.html") {
       resto = "/";
