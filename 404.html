@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>La carta se mudó</title>
+<link rel="canonical" href="https://larotondabuffet-mza.github.io/?utm_source=qr-viejo">
+<script>
+  // La carta se mudó: lleva a la misma página en el link nuevo (con lo que venía después del ? y el #).
+  (function () {
+    var resto = location.pathname.replace(/^\/appcarta/, "") || "/";
+    var busqueda = location.search;
+    if (resto === "/" || resto === "/index.html") {
+      resto = "/";
+      if (!/[?&]utm_source=/.test(busqueda)) busqueda += (busqueda ? "&" : "?") + "utm_source=qr-viejo";
+    }
+    location.replace("https://larotondabuffet-mza.github.io" + resto + busqueda + location.hash);
+  })();
+</script>
+<meta http-equiv="refresh" content="1; url=https://larotondabuffet-mza.github.io/?utm_source=qr-viejo">
+<style>body{font-family:system-ui,sans-serif;background:#FFF8F0;color:#502314;text-align:center;padding:40px 16px}a{color:#502314;font-weight:bold}</style>
+</head>
+<body>
+<p>La carta se mudó.</p>
+<p><a href="https://larotondabuffet-mza.github.io/?utm_source=qr-viejo">Tocá acá para verla</a></p>
+</body>
+</html>
